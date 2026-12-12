@@ -22,7 +22,7 @@ describe('LEVELS', () => {
         expect(checkProgram(play.solution, play.tags, play.tests, { plant: play.plant, initial: play.initial })).toMatchObject({ passed: true, problems: [] })
       })
 
-      it('fails with the empty starting program', () => {
+      it('fails with its starting program', () => {
         expect(checkProgram(play.start, play.tags, play.tests, { plant: play.plant, initial: play.initial }).passed).toBe(false)
       })
 
