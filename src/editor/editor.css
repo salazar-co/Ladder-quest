@@ -216,7 +216,7 @@
   color: inherit;
   border: 1px solid var(--line);
   border-radius: 4px;
-  max-width: 130px;
+  max-width: 200px;
 }
 
 /* Branches: each path draws its own piece of the left and right uprights. */

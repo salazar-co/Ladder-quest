@@ -127,6 +127,20 @@ export function MachineView({ devices, controls, values, machine, onPress, onSwi
               </div>
             )
           }
+          case 'drive': {
+            const hz = (machine.freq ?? 0) / 100
+            const state = machine.faulted ? `FAULT F${machine.code}` : machine.running ? 'RUN' : 'STOP'
+            return (
+              <div key={d.tag} className="device">
+                <span className={`drive-keypad${machine.faulted ? ' faulted' : ''}`} role="img" aria-label={`${d.label}: ${state}, ${hz.toFixed(1)} hertz`}>
+                  <span className="drive-hz">{hz.toFixed(1)} Hz</span>
+                  <span className="drive-state">{state}</span>
+                </span>
+                <span className="device-label">{d.label}</span>
+                <span className="device-sub">drive keypad</span>
+              </div>
+            )
+          }
           case 'motor':
             return (
               <div key={d.tag} className="device">

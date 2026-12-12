@@ -28,10 +28,10 @@ export interface Plant {
 export type PlantState = Record<string, number>
 
 /** What the player can see and touch on a machine. */
-export type DeviceKind = 'pushbutton' | 'stopbutton' | 'switch' | 'lamp' | 'motor' | 'tank' | 'counter' | 'dial' | 'display'
+export type DeviceKind = 'pushbutton' | 'stopbutton' | 'switch' | 'lamp' | 'motor' | 'tank' | 'counter' | 'dial' | 'display' | 'drive'
 
 export interface Device {
-  /** The tag shown or driven. For a tank this is the plant state key. */
+  /** The tag shown or driven. For a tank this is the plant state key; for a drive, its name. */
   tag: string
   kind: DeviceKind
   label: string

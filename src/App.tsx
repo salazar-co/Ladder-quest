@@ -5,6 +5,7 @@ import { LevelPage } from './game/LevelPage'
 import { loadProgress } from './game/progress'
 import { HmiLevelPage } from './game/HmiLevelPage'
 import { StLevelPage } from './game/StLevelPage'
+import { NetLevelPage } from './game/NetLevelPage'
 import { LEVELS, TRACKS, isPlayable, levelTitle } from './game/levels'
 import './App.css'
 import './editor/editor.css'
@@ -37,6 +38,8 @@ function App() {
     page = <HmiLevelPage key={level.number} level={level} next={LEVELS[levelIndex + 1]} />
   } else if (level?.st) {
     page = <StLevelPage key={level.number} level={level} next={LEVELS[levelIndex + 1]} />
+  } else if (level?.net) {
+    page = <NetLevelPage key={level.number} level={level} next={LEVELS[levelIndex + 1]} />
   } else if (route === 'learn') {
     page = <Learn />
   } else if (route === 'bench') {

@@ -30,6 +30,7 @@ describe('LEVELS', () => {
         const names = new Set(play.tags.map((t) => t.name))
         for (const d of play.devices) {
           if (d.kind === 'tank') expect(play.plant?.initial).toHaveProperty(d.tag)
+          else if (d.kind === 'drive') expect(play.plant?.initial).toHaveProperty('freq')
           else expect(names.has(d.tag)).toBe(true)
         }
       })

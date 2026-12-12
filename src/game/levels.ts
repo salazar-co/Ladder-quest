@@ -1,13 +1,15 @@
 import { rung, type Program, type TagValues } from '../engine'
 import type { LevelTest } from './checker'
 import type { HmiPlay } from '../hmi/types'
+import type { NetPlay } from '../net/types'
 import type { Device, IoTag, Plant } from './io'
 import { stMotor, stOven, stTower, stTraffic, type StPlay } from './levelsAdvanced'
 import { hmiAlarms, hmiConveyor, hmiDiagnose, hmiScreens, hmiTank } from './levelsHmi'
 import { analogTank, batchScale, fixMixer, pumpAlarms, trafficLight } from './levelsIntermediate'
+import { driveControl, driveFaults, netAddresses, netRemoteIo } from './levelsNetwork'
 import { level4, level5, level6 } from './levelsTimers'
 
-export type Track = 'beginner' | 'intermediate' | 'hmi' | 'advanced'
+export type Track = 'beginner' | 'intermediate' | 'hmi' | 'advanced' | 'network'
 
 export interface LevelInfo {
   /** Unique level number, used in links and saved progress. */
@@ -23,9 +25,11 @@ export interface LevelInfo {
   hmi?: HmiPlay
   /** Structured text levels: the program is typed, not drawn. */
   st?: StPlay
+  /** Network levels: the player configures devices and connections. */
+  net?: NetPlay
 }
 
-export const isPlayable = (level: LevelInfo): boolean => Boolean(level.play || level.hmi || level.st)
+export const isPlayable = (level: LevelInfo): boolean => Boolean(level.play || level.hmi || level.st || level.net)
 
 export interface LevelPlay {
   /** A short story: what the machine is and what "working" means. */
@@ -400,6 +404,38 @@ export const LEVELS: LevelInfo[] = [
     teaches: ['CASE state machines', 'Step transitions', 'Timers per state'],
     st: stTraffic,
   },
+  {
+    track: 'network',
+    number: 21,
+    machine: 'Addresses on the line',
+    goal: 'Give every device on the packing line a working IP address.',
+    teaches: ['IP addresses and subnet masks', 'Duplicate addresses', 'Reading network status lights'],
+    net: netAddresses,
+  },
+  {
+    track: 'network',
+    number: 22,
+    machine: 'Remote I/O drop',
+    goal: 'Add a remote I/O rack to the controller and give its wires friendly names.',
+    teaches: ['The I/O configuration (I/O tree)', 'Slots, cards and keying', 'RPI', 'Alias tags'],
+    net: netRemoteIo,
+  },
+  {
+    track: 'network',
+    number: 23,
+    machine: 'Pump drive over the network',
+    goal: 'Start, stop and set the speed of a VFD with network tags instead of wires.',
+    teaches: ['Drive output and input tags (:O and :I)', 'Speed reference units', 'Command vs feedback'],
+    play: driveControl,
+  },
+  {
+    track: 'network',
+    number: 24,
+    machine: 'Drive faults',
+    goal: 'Show a drive fault and its code on the panel, and reset it safely.',
+    teaches: ['Fault status and fault codes', 'Clearing faults', 'No restart after a fault'],
+    play: driveFaults,
+  },
 ]
 
 export const TRACKS: { id: Track; name: string; blurb: string; needs?: Track }[] = [
@@ -412,6 +448,12 @@ export const TRACKS: { id: Track; name: string; blurb: string; needs?: Track }[]
   },
   { id: 'hmi', name: 'HMI', blurb: 'Build operator screens on top of your programs, and use them to find faults.', needs: 'beginner' },
   { id: 'advanced', name: 'Advanced', blurb: 'Beyond ladder: structured text, with formulas, IF and CASE state machines.', needs: 'intermediate' },
+  {
+    id: 'network',
+    name: 'Networks',
+    blurb: 'Industrial Ethernet and drives: IP addresses, remote I/O, running a VFD over the network, and finding comms faults.',
+    needs: 'intermediate',
+  },
 ]
 
 /** "Level 3" for beginners, "Intermediate 1" for the other tracks. */
