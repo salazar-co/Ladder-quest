@@ -36,7 +36,29 @@ your rungs in real time. If the boxes fall off the end of the belt, you debug an
 
 ## Status
 
-Just started. Nothing is built yet; the tech stack and level list are still to be decided.
+Milestone 1 (project skeleton) is in place: the app shows the planned levels, and
+nothing is playable yet. Next up is the scan engine.
+
+Built for beginners first: instructions show friendly names ("Is it on?") with the real
+mnemonics (XIC) alongside, and early levels are guided.
+
+## Development
+
+Requires Node.js 22 or newer.
+
+```sh
+npm install
+npm run dev     # start the dev server at http://localhost:5173
+npm test        # run unit tests (Vitest)
+npm run lint    # lint (oxlint)
+npm run build   # type-check and build to dist/
+```
+
+Pushes to `main` deploy to GitHub Pages through `.github/workflows/deploy.yml`.
+
+## Tech stack
+
+TypeScript, React, Vite, Vitest, SVG for machine graphics, and GitHub Pages for hosting.
 
 ## License
 
