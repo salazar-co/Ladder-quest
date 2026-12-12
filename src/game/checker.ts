@@ -1,5 +1,5 @@
 import { SCAN_TIME_MS, scan, validate, type Program, type TagValues } from '../engine'
-import { inputsFrom, type ControlState, type IoTag, type Plant } from './io'
+import { inputsFrom, integerTags, type ControlState, type IoTag, type Plant } from './io'
 
 /**
  * One step of a level test: change the controls, let the program run for a
@@ -8,11 +8,13 @@ import { inputsFrom, type ControlState, type IoTag, type Plant } from './io'
 export interface TestStep {
   press?: string[]
   release?: string[]
-  /** Set switch positions. */
+  /** Set switch positions and dial values. */
   set?: TagValues
   /** Scans (100 ms each) to run after the change. Default 3. */
   scans?: number
   expect: TagValues
+  /** Numeric tags that must be within [min, max]. */
+  range?: Record<string, [number, number]>
   fail: string
 }
 
@@ -35,17 +37,26 @@ export interface CheckResult {
   results: TestResult[]
 }
 
-export function checkProgram(program: Program, tags: IoTag[], tests: LevelTest[], plant?: Plant): CheckResult {
+export interface CheckOptions {
+  plant?: Plant
+  /** Tag values at power-up, e.g. a recipe target. */
+  initial?: TagValues
+}
+
+export function checkProgram(program: Program, tags: IoTag[], tests: LevelTest[], options: CheckOptions | Plant = {}): CheckResult {
+  // Older callers pass the plant directly.
+  const opts: CheckOptions = 'step' in options ? { plant: options as Plant } : (options as CheckOptions)
   const problems = validate(program, tags).map((p) => p.message)
   if (problems.length > 0) return { passed: false, problems, results: [] }
 
-  const results = tests.map((test) => runTest(program, tags, test, plant))
+  const results = tests.map((test) => runTest(program, tags, test, opts))
   return { passed: results.every((r) => r.passed), problems: [], results }
 }
 
-function runTest(program: Program, tags: IoTag[], test: LevelTest, plant?: Plant): TestResult {
+function runTest(program: Program, tags: IoTag[], test: LevelTest, { plant, initial }: CheckOptions): TestResult {
   // Every test starts from power-up: all tags off, no buttons held.
-  let values: TagValues = {}
+  let values: TagValues = { ...initial }
+  const ints = integerTags(tags)
   const held = new Set<string>()
   let switches: TagValues = {}
   let machine = plant?.initial ?? {}
@@ -58,13 +69,20 @@ function runTest(program: Program, tags: IoTag[], test: LevelTest, plant?: Plant
     const controls: ControlState = { held, switches }
     for (let i = 0; i < (step.scans ?? 3); i++) {
       const inputs = { ...inputsFrom(tags, controls), ...(plant?.sensors(machine) ?? {}) }
-      values = scan(program, values, inputs, SCAN_TIME_MS).tags
+      values = scan(program, values, inputs, SCAN_TIME_MS, ints).tags
       if (plant) machine = plant.step(machine, values, SCAN_TIME_MS)
     }
 
     for (const [tag, want] of Object.entries(step.expect)) {
-      const got = typeof want === 'boolean' ? Boolean(values[tag]) : Number(values[tag] ?? 0)
-      if (got !== want) return { name: test.name, passed: false, message: step.fail }
+      const ok =
+        typeof want === 'boolean'
+          ? Boolean(values[tag]) === want
+          : Math.abs(Number(values[tag] ?? 0) - want) <= Math.max(0.01, Math.abs(want) * 0.005)
+      if (!ok) return { name: test.name, passed: false, message: step.fail }
+    }
+    for (const [tag, [min, max]] of Object.entries(step.range ?? {})) {
+      const v = Number(values[tag] ?? 0)
+      if (v < min || v > max) return { name: test.name, passed: false, message: step.fail }
     }
   }
   return { name: test.name, passed: true }

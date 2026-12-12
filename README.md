@@ -41,8 +41,11 @@ to a tank fill station with a simulated liquid level. The engine supports XIC, X
 OTL, OTU, branches, TON, TOF, CTU and RES. Progress and programs are saved in the
 browser, and there's a getting-started guide and a free-play practice bench.
 
-Play it at https://salazar-co.github.io/Ladder-quest/. Next up: the Intermediate and HMI
-tracks from the build plan.
+The Intermediate track has started: DINT and REAL tags, MOV, ADD, SUB, MUL, DIV, the
+compares (EQU, NEQ, GRT, GEQ, LES, LEQ, LIM) and SCP scaling, with a batch scale and an
+analog water tower level.
+
+Play it at https://salazar-co.github.io/Ladder-quest/.
 
 Built for beginners first: instructions show friendly names ("Is it on?") with the real
 mnemonics (XIC) alongside, and early levels are guided.

@@ -3,7 +3,7 @@ import { Bench } from './editor/Bench'
 import { Learn } from './game/Learn'
 import { LevelPage } from './game/LevelPage'
 import { loadProgress } from './game/progress'
-import { LEVELS } from './game/levels'
+import { LEVELS, TRACKS, levelTitle } from './game/levels'
 import './App.css'
 import './editor/editor.css'
 import './game/game.css'
@@ -92,34 +92,56 @@ function Home() {
         </div>
       </section>
 
-      <section>
-        <h2>Beginner levels</h2>
-        <p className="progress-note">
-          {completed.length} of {LEVELS.filter((l) => l.play).length} complete. Your progress and programs are saved in
-          this browser.
-        </p>
-        <ol className="levels">
-          {LEVELS.map((level) => (
-            <li key={level.number} className="level">
-              <div className="level-head">
-                <span className={`level-number${completed.includes(level.number) ? ' done' : ''}`}>
-                  {completed.includes(level.number) ? '✓' : level.number}
+      {TRACKS.map((track) => {
+        const levels = LEVELS.filter((l) => l.track === track.id)
+        const playable = levels.filter((l) => l.play)
+        const done = playable.filter((l) => completed.includes(l.number)).length
+        const prereq = track.needs ? LEVELS.filter((l) => l.track === track.needs && l.play) : []
+        const locked = prereq.some((l) => !completed.includes(l.number))
+        const needsName = TRACKS.find((t) => t.id === track.needs)?.name
+        return (
+          <section key={track.id} className={`track${locked ? ' locked' : ''}`}>
+            <h2>
+              {track.name}
+              {playable.length > 0 && (
+                <span className="track-progress">
+                  {done} / {playable.length}
                 </span>
-                <span className="level-machine">{level.machine}</span>
-                {level.play ? (
-                  <a className="level-play" href={`#/level/${level.number}`}>
-                    {completed.includes(level.number) ? 'Play again →' : 'Play →'}
-                  </a>
-                ) : (
-                  <span className="level-status">Coming soon</span>
-                )}
-              </div>
-              <p className="level-goal">{level.goal}</p>
-              <p className="level-teaches">You'll learn: {level.teaches.join(', ')}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
+              )}
+            </h2>
+            <p className="progress-note">
+              {track.blurb}
+              {locked && needsName && ` Recommended after the ${needsName} track, but you can jump in any time.`}
+            </p>
+            {levels.length === 0 ? (
+              <p className="level-status">Coming soon.</p>
+            ) : (
+              <ol className="levels">
+                {levels.map((level) => (
+                  <li key={level.number} className="level">
+                    <div className="level-head">
+                      <span className={`level-number${completed.includes(level.number) ? ' done' : ''}`}>
+                        {completed.includes(level.number) ? '✓' : levelTitle(level).split(' ').at(-1)}
+                      </span>
+                      <span className="level-machine">{level.machine}</span>
+                      {level.play ? (
+                        <a className="level-play" href={`#/level/${level.number}`}>
+                          {completed.includes(level.number) ? 'Play again →' : 'Play →'}
+                        </a>
+                      ) : (
+                        <span className="level-status">Coming soon</span>
+                      )}
+                    </div>
+                    <p className="level-goal">{level.goal}</p>
+                    <p className="level-teaches">You'll learn: {level.teaches.join(', ')}</p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        )
+      })}
+      <p className="progress-note">Your progress and programs are saved in this browser.</p>
     </>
   )
 }

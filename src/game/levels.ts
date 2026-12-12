@@ -1,11 +1,15 @@
-import { rung, type Program } from '../engine'
+import { rung, type Program, type TagValues } from '../engine'
 import type { LevelTest } from './checker'
 import type { Device, IoTag, Plant } from './io'
+import { analogTank, batchScale } from './levelsIntermediate'
 import { level4, level5, level6 } from './levelsTimers'
 
+export type Track = 'beginner' | 'intermediate' | 'hmi' | 'advanced'
+
 export interface LevelInfo {
-  /** 1-based level number */
+  /** Unique level number, used in links and saved progress. */
   number: number
+  track: Track
   machine: string
   goal: string
   /** Friendly names first, with the real instruction mnemonics in brackets */
@@ -27,6 +31,8 @@ export interface LevelPlay {
   solution: Program
   /** Simulated machine physics, for levels with sensors (e.g. a tank). */
   plant?: Plant
+  /** Tag values at power-up, e.g. a recipe target. */
+  initial?: TagValues
 }
 
 const emptyStart: Program = { rungs: [rung()] }
@@ -226,6 +232,7 @@ const level3: LevelPlay = {
 
 export const LEVELS: LevelInfo[] = [
   {
+    track: 'beginner',
     number: 1,
     machine: 'Push-button lamp',
     goal: 'Turn the lamp on while the button is held.',
@@ -233,6 +240,7 @@ export const LEVELS: LevelInfo[] = [
     play: level1,
   },
   {
+    track: 'beginner',
     number: 2,
     machine: 'Safety stop',
     goal: 'Keep the lamp on unless the emergency stop is pressed.',
@@ -240,6 +248,7 @@ export const LEVELS: LevelInfo[] = [
     play: level2,
   },
   {
+    track: 'beginner',
     number: 3,
     machine: 'Motor start/stop',
     goal: 'Start runs the motor until Stop is pressed.',
@@ -247,6 +256,7 @@ export const LEVELS: LevelInfo[] = [
     play: level3,
   },
   {
+    track: 'beginner',
     number: 4,
     machine: 'Delayed fan',
     goal: 'The fan starts 5 s after the heater and runs 10 s after it stops.',
@@ -254,6 +264,7 @@ export const LEVELS: LevelInfo[] = [
     play: level4,
   },
   {
+    track: 'beginner',
     number: 5,
     machine: 'Box counter',
     goal: 'Stop the conveyor after 6 boxes pass the sensor.',
@@ -261,10 +272,47 @@ export const LEVELS: LevelInfo[] = [
     play: level5,
   },
   {
+    track: 'beginner',
     number: 6,
     machine: 'Tank fill station',
     goal: 'Fill to the high level, mix for 8 s, then drain to low.',
     teaches: ['Step sequences', 'Everything so far, together'],
     play: level6,
   },
+  {
+    track: 'intermediate',
+    number: 7,
+    machine: 'Batch scale',
+    goal: 'Weigh flour to a 25 or 40 kg recipe and check it’s in spec.',
+    teaches: ['Copy value (MOV)', 'Add (ADD), Subtract (SUB)', 'Compares (LES, GEQ, LIM)'],
+    play: batchScale,
+  },
+  {
+    track: 'intermediate',
+    number: 8,
+    machine: 'Water tower',
+    goal: 'Scale a 4-20 mA level sensor and keep the tower between 20% and 80%.',
+    teaches: ['Scale (SCP)', 'Multiply (MUL)', 'Deadband control', 'Analog alarms'],
+    play: analogTank,
+  },
 ]
+
+export const TRACKS: { id: Track; name: string; blurb: string; needs?: Track }[] = [
+  { id: 'beginner', name: 'Beginner', blurb: 'Contacts, coils, latches, timers and counters. Start here.' },
+  {
+    id: 'intermediate',
+    name: 'Intermediate',
+    blurb: 'Real ladder programs: numbers, math, compares, analog sensors, sequences, alarms and troubleshooting.',
+    needs: 'beginner',
+  },
+  { id: 'hmi', name: 'HMI', blurb: 'Build operator screens on top of your programs, and use them to find faults.', needs: 'beginner' },
+  { id: 'advanced', name: 'Advanced', blurb: 'Beyond ladder: structured text and more.', needs: 'intermediate' },
+]
+
+/** "Level 3" for beginners, "Intermediate 1" for the other tracks. */
+export function levelTitle(level: LevelInfo): string {
+  if (level.track === 'beginner') return `Level ${level.number}`
+  const track = TRACKS.find((t) => t.id === level.track)!
+  const index = LEVELS.filter((l) => l.track === level.track).indexOf(level) + 1
+  return `${track.name} ${index}`
+}

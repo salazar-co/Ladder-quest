@@ -429,3 +429,52 @@
   font-weight: 700;
   margin-left: 4px;
 }
+
+/* Number instructions */
+.instr.numeric {
+  min-width: 150px;
+}
+
+.operands {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+}
+
+.operand {
+  display: grid;
+  grid-template-columns: 52px 1fr auto;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+}
+
+.operand-label {
+  color: #9ca3af;
+  text-align: right;
+}
+
+.operand input {
+  font: inherit;
+  font-size: 0.78rem;
+  width: 100%;
+  min-width: 0;
+  background: #0b1220;
+  color: #e5e7eb;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+
+.operand.missing input {
+  border-color: #f87171;
+}
+
+.operand-live {
+  color: var(--power);
+  font-family: ui-monospace, Menlo, monospace;
+}
+
+.instr.numeric.lit .symbol {
+  color: var(--power);
+}

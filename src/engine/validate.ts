@@ -1,4 +1,16 @@
-import { OUTPUT_OPS, PRESET_OPS, STATUS_BITS, type Element, type Instruction, type Program, type TagDefinition } from './types'
+import {
+  NUMERIC_MEMBERS,
+  NUMERIC_TYPES,
+  OPERANDS,
+  OUTPUT_OPS,
+  PRESET_OPS,
+  STATUS_BITS,
+  isLiteral,
+  type Element,
+  type Instruction,
+  type Program,
+  type TagDefinition,
+} from './types'
 
 export interface ValidationProblem {
   /** Zero-based rung index. */
@@ -53,6 +65,8 @@ export function validate(program: Program, tags: TagDefinition[]): ValidationPro
 
 /** Tags an instruction may use, with the reason shown when the tag is wrong. */
 function checkInstruction(el: Instruction, known: Map<string, TagDefinition>): string | null {
+  const specs = OPERANDS[el.op]
+  if (specs) return checkOperands(el, specs, known)
   if (!el.tag) return `an ${el.op} instruction has no tag. Pick which tag it should use.`
 
   const [base, member] = el.tag.split('.')
@@ -63,10 +77,10 @@ function checkInstruction(el: Instruction, known: Map<string, TagDefinition>): s
     case 'XIC':
     case 'XIO':
       if (def.type === 'BOOL' && !member) return null
-      if (def.type !== 'BOOL' && member && STATUS_BITS[def.type].includes(member)) return null
-      return def.type === 'BOOL'
-        ? `"${el.tag}" isn't a bit you can check.`
-        : `${el.op} can't check a whole ${def.type.toLowerCase()}. Pick one of its bits, like ${base}.DN.`
+      if (def.type !== 'BOOL' && member && (STATUS_BITS[def.type] ?? []).includes(member)) return null
+      if (def.type === 'BOOL') return `"${el.tag}" isn't a bit you can check.`
+      if (NUMERIC_TYPES.has(def.type)) return `${el.op} checks ON/OFF bits, but ${el.tag} is a number. Use a compare like “Is A bigger?” (GRT) instead.`
+      return `${el.op} can't check a whole ${def.type.toLowerCase()}. Pick one of its bits, like ${base}.DN.`
     case 'OTE':
     case 'OTL':
     case 'OTU':
@@ -85,6 +99,29 @@ function checkInstruction(el: Instruction, known: Map<string, TagDefinition>): s
     return el.op === 'CTU'
       ? `the counter ${el.tag} needs a preset: how many counts until it's done?`
       : `the timer ${el.tag} needs a preset: how long should it time?`
+  }
+  return null
+}
+
+function checkOperands(el: Instruction, specs: { label: string; dest?: boolean }[], known: Map<string, TagDefinition>): string | null {
+  const ops = el.operands ?? []
+  for (let i = 0; i < specs.length; i++) {
+    const spec = specs[i]
+    const operand = (ops[i] ?? '').trim()
+    if (!operand) return `${el.op} is missing its ${spec.label} value.`
+    if (isLiteral(operand)) {
+      if (spec.dest) return `${el.op}'s ${spec.label} must be a tag to store the result in, not the number ${operand}.`
+      continue
+    }
+    const [base, member] = operand.split('.')
+    const def = known.get(base)
+    if (!def) return `"${operand}" isn't a tag in this level. Check the spelling or pick one from the list.`
+    if (spec.dest) {
+      if (!NUMERIC_TYPES.has(def.type) || member) return `${el.op}'s ${spec.label} must be a number tag (DINT or REAL), not "${operand}".`
+      continue
+    }
+    const ok = member ? (NUMERIC_MEMBERS[def.type] ?? []).includes(member) : NUMERIC_TYPES.has(def.type)
+    if (!ok) return `${el.op} works with numbers, but "${operand}" isn't one. Try a DINT or REAL tag, or a timer's .ACC.`
   }
   return null
 }
