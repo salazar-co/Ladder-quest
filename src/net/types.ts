@@ -99,12 +99,52 @@ export interface Alias {
   address: string
 }
 
+export type Baud = 125 | 250 | 500
+
+/** A node on a CAN-based device network. */
+export interface CanNode {
+  id: string
+  name: string
+  kind: 'scanner' | 'node'
+  /** What it is, in plain words. */
+  what: string
+  /** Node address (MAC ID), 0 to 63, as typed. */
+  address: string
+  /** Bit rate in kbit/s. */
+  baud: Baud
+  /** In the scanner's scan list, so the scanner exchanges I/O with it. */
+  scanned: boolean
+  locked?: boolean
+}
+
+export interface CanBus {
+  nodes: CanNode[]
+  /** 121 ohm terminating resistors at each end of the trunk. */
+  termStart: boolean
+  termEnd: boolean
+}
+
+/** A message that a node puts on a raw CAN bus. */
+export interface CanFrame {
+  id: string
+  name: string
+  sender: string
+  /** 11-bit identifier, typed in hex. Lower wins arbitration. */
+  canId: string
+  /** Data bytes in hex, for show. */
+  data: string
+}
+
 export interface NetProject {
   devices: NetDevice[]
   io: IoEntry[]
   aliases: Alias[]
   msg?: MsgConfig
   consumed?: Consumed[]
+  can?: CanBus
+  frames?: CanFrame[]
+  /** Answers to the level's questions, by question id. */
+  answers?: Record<string, string>
 }
 
 export type Led = 'off' | 'green' | 'flash-green' | 'red' | 'flash-red'
@@ -129,10 +169,23 @@ export interface NetAnalysis {
   io: Record<string, IoStatus>
   msg?: IoStatus
   consumed: Record<string, IoStatus>
+  can?: CanAnalysis
+}
+
+export interface CanAnalysis {
+  /** A problem with the trunk itself that hits every node. */
+  bus: string | null
+  nodes: Record<string, DeviceStatus>
+}
+
+export interface Question {
+  id: string
+  question: string
+  placeholder?: string
 }
 
 /** Panels a level shows under the network. */
-export type NetPanel = 'io' | 'aliases' | 'msg' | 'produce'
+export type NetPanel = 'io' | 'aliases' | 'msg' | 'produce' | 'can' | 'frames'
 
 export interface NetCheck {
   name: string
@@ -149,6 +202,8 @@ export interface NetPlay {
   ioReadOnly?: boolean
   /** The player may plug and unplug cables. */
   cables?: boolean
+  /** Questions the player answers in words or numbers. */
+  questions?: Question[]
   start: NetProject
   checks: NetCheck[]
   /** A configuration that passes, used to test the level. */

@@ -6,7 +6,7 @@ import type { Device, IoTag, Plant } from './io'
 import { stMotor, stOven, stTower, stTraffic, type StPlay } from './levelsAdvanced'
 import { hmiAlarms, hmiConveyor, hmiDiagnose, hmiScreens, hmiTank } from './levelsHmi'
 import { analogTank, batchScale, fixMixer, pumpAlarms, trafficLight } from './levelsIntermediate'
-import { driveControl, driveFaults, netAddresses, netDiagnose, netMessage, netProduced, netRemoteIo } from './levelsNetwork'
+import { canFrames, canWiring, driveControl, driveFaults, netAddresses, netDiagnose, netMessage, netProduced, netRemoteIo } from './levelsNetwork'
 import { level4, level5, level6 } from './levelsTimers'
 
 export type Track = 'beginner' | 'intermediate' | 'hmi' | 'advanced' | 'network'
@@ -460,6 +460,22 @@ export const LEVELS: LevelInfo[] = [
     teaches: ['Troubleshooting from status lights', 'Link vs address vs configuration faults'],
     net: netDiagnose,
   },
+  {
+    track: 'network',
+    number: 28,
+    machine: 'Wire up the CAN bus',
+    goal: 'Get every node on a CAN device network online.',
+    teaches: ['CAN trunk and terminating resistors', 'Node addresses 0 to 63', 'Bit rate', 'Scan lists'],
+    net: canWiring,
+  },
+  {
+    track: 'network',
+    number: 29,
+    machine: 'Who talks first?',
+    goal: 'Number CAN frames so the E-stop always wins, and read a frame’s data.',
+    teaches: ['CAN frame IDs', 'Arbitration: lowest ID wins', 'Reading hex data bytes'],
+    net: canFrames,
+  },
 ]
 
 export const TRACKS: { id: Track; name: string; blurb: string; needs?: Track }[] = [
@@ -475,7 +491,7 @@ export const TRACKS: { id: Track; name: string; blurb: string; needs?: Track }[]
   {
     id: 'network',
     name: 'Networks',
-    blurb: 'Industrial Ethernet and drives: IP addresses, remote I/O, running a VFD over the network, and finding comms faults.',
+    blurb: 'Industrial Ethernet, drives and CAN bus: IP addresses, remote I/O, running a VFD over the network, messages between controllers, finding comms faults, and CAN wiring and frames.',
     needs: 'intermediate',
   },
 ]

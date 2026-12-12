@@ -1,4 +1,4 @@
-import { MODULE_NAMES, type Consumed, type CtrlTag, type DeviceStatus, type IoEntry, type IoStatus, type MsgConfig, type NetAnalysis, type NetDevice, type NetProject } from './types'
+import { MODULE_NAMES, type Consumed, type CtrlTag, type DeviceStatus, type IoEntry, type IoStatus, type MsgConfig, type CanAnalysis, type CanBus, type CanFrame, type NetAnalysis, type NetDevice, type NetProject } from './types'
 
 /** "192.168.1.20" → its four numbers, or null if it isn't a valid address. */
 export function parseIp(text: string): number[] | null {
@@ -156,7 +156,7 @@ export function analyze(p: NetProject): NetAnalysis {
   }
   const consumed: Record<string, IoStatus> = {}
   for (const c of p.consumed ?? []) consumed[c.id] = consumedStatus(p, c, io)
-  return { devices, io, msg: p.msg ? msgStatus(p, p.msg) : undefined, consumed }
+  return { devices, io, msg: p.msg ? msgStatus(p, p.msg) : undefined, consumed, can: p.can ? analyzeCan(p.can) : undefined }
 }
 
 /** Tag names aren't case-sensitive in a controller. */
@@ -244,4 +244,80 @@ export function resolveAddress(p: NetProject, a: NetAnalysis, address: string): 
   const device = answering(p, entry.ip).find((d) => d.kind === 'adapter')
   if (!device) return null
   return { device, slot, dir: dir as 'I' | 'O', point, wired: device.wiring?.[slot]?.[point], live: a.io[entry.id]?.ok ?? false }
+}
+
+/* CAN ---------------------------------------------------------------------- */
+
+/** Works out every CAN node's status lights. */
+export function analyzeCan(bus: CanBus): CanAnalysis {
+  const ends = Number(bus.termStart) + Number(bus.termEnd)
+  const busProblem =
+    ends === 2
+      ? null
+      : ends === 0
+        ? 'Neither end of the trunk has a terminating resistor. Signals bounce back off the open ends and garble every frame.'
+        : `The ${bus.termStart ? 'right' : 'left'}-hand end of the trunk has no terminating resistor. Signals bounce back off the open end and garble frames.`
+  const scanner = bus.nodes.find((n) => n.kind === 'scanner')
+  const rate = scanner?.baud ?? 125
+  const taken = new Map<number, string>()
+  const nodes: CanAnalysis['nodes'] = {}
+  for (const n of bus.nodes) {
+    const status = (ns: DeviceStatus['ns'], ok: boolean, note: string): DeviceStatus => ({ link: true, ns, ok, notes: [note] })
+    const addr = /^\d{1,2}$/.test(n.address.trim()) ? Number(n.address) : NaN
+    if (!(addr >= 0 && addr <= 63)) {
+      nodes[n.id] = status('off', false, `“${n.address}” isn’t a node address. Addresses go from 0 to 63.`)
+      continue
+    }
+    if (n.baud !== rate) {
+      nodes[n.id] = status('red', false, `Bus off: this node talks at ${n.baud} kbit/s but the bus runs at ${rate} kbit/s. It can’t understand anything, piles up errors and shuts itself off.`)
+      continue
+    }
+    const first = taken.get(addr)
+    if (first) {
+      nodes[n.id] = status('red', false, `Duplicate address: ${first} already uses address ${addr}, so this node refuses to go online.`)
+      continue
+    }
+    taken.set(addr, n.name)
+    if (busProblem) {
+      nodes[n.id] = status('flash-red', false, `Communication errors. ${busProblem}`)
+      continue
+    }
+    if (n.kind === 'node' && !n.scanned) {
+      nodes[n.id] = status('flash-green', false, 'Online, but the scanner isn’t exchanging data with it. Add it to the scan list.')
+      continue
+    }
+    nodes[n.id] = status('green', true, n.kind === 'scanner' ? 'Online and scanning.' : 'Exchanging I/O with the scanner.')
+  }
+  return { bus: busProblem, nodes }
+}
+
+/** An 11-bit CAN identifier typed in hex ("0x1A0" or "1A0"), or null. */
+export function parseCanId(text: string): number | null {
+  const t = text.trim().replace(/^0x/i, '')
+  if (!/^[0-9a-f]{1,3}$/i.test(t)) return null
+  const n = parseInt(t, 16)
+  return n <= 0x7ff ? n : null
+}
+
+export const canIdText = (n: number) => `0x${n.toString(16).toUpperCase().padStart(3, '0')}`
+export const canIdBits = (n: number) => n.toString(2).padStart(11, '0')
+
+/** Problems with the frame IDs, by frame id. */
+export function frameProblems(frames: CanFrame[]): Record<string, string> {
+  const out: Record<string, string> = {}
+  const seen = new Map<number, string>()
+  for (const f of frames) {
+    const n = parseCanId(f.canId)
+    if (n === null) out[f.id] = `“${f.canId}” isn’t a valid ID. Use hex from 0x000 to 0x7FF (11 bits).`
+    else if (seen.has(n)) out[f.id] = `Same ID as ${seen.get(n)}. Two nodes sending the same ID at once collide, so every ID must be unique.`
+    else seen.set(n, f.name)
+  }
+  return out
+}
+
+/** The order frames get onto the bus when everyone starts talking at once: lowest ID first. */
+export function busOrder(frames: CanFrame[]): CanFrame[] {
+  return frames
+    .filter((f) => parseCanId(f.canId) !== null)
+    .sort((a, b) => parseCanId(a.canId)! - parseCanId(b.canId)!)
 }

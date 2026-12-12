@@ -1,6 +1,7 @@
 import { OTE, XIC, rung, type Instruction, type Op, type Program } from '../engine'
+import { busOrder, frameProblems, parseCanId } from '../net/analyze'
 import { aliasTo, connectedAt, deviceOk } from '../net/check'
-import type { NetDevice, NetPlay } from '../net/types'
+import type { CanFrame, CanNode, NetCheck, NetDevice, NetPlay, NetProject } from '../net/types'
 import { DRIVE_RAMP_HZ_PER_S, OVERLOAD_FAULT, drivePlant } from './drive'
 import type { IoTag } from './io'
 import type { LevelPlay } from './levels'
@@ -493,4 +494,122 @@ export const netDiagnose: NetPlay = {
     io: [{ ...driveEntry, locked: false }, ioEntry],
     aliases: [],
   },
+}
+
+/* -------------------------------------------------------------------------- */
+/* Networks 8: wire up a CAN device network                                    */
+/* -------------------------------------------------------------------------- */
+
+const canNodes = (fixed: boolean): CanNode[] => [
+  { id: 'scn', name: 'Scanner', kind: 'scanner', what: 'Card in the controller rack', address: '0', baud: 125, scanned: true, locked: true },
+  { id: 'pe1', name: 'Eye_Infeed', kind: 'node', what: 'Photo eye', address: fixed ? '1' : '63', baud: 125, scanned: true },
+  { id: 'pe2', name: 'Eye_Outfeed', kind: 'node', what: 'Photo eye', address: fixed ? '2' : '63', baud: 125, scanned: true },
+  { id: 'vlv', name: 'Valve_Bank', kind: 'node', what: 'Air valve manifold', address: '5', baud: fixed ? 125 : 500, scanned: true },
+  { id: 'mtr', name: 'Starter_1', kind: 'node', what: 'Motor starter', address: '10', baud: 125, scanned: fixed },
+]
+
+const canNodeOk =
+  (name: string): NetCheck['test'] =>
+  (p, a) => {
+    const n = p.can?.nodes.find((x) => x.name === name)
+    const s = n && a.can?.nodes[n.id]
+    if (!s) return `${name} is missing.`
+    return s.ok ? null : `${name}: ${s.notes[0]}`
+  }
+
+export const canWiring: NetPlay = {
+  brief: [
+    'Down to the wires. Small devices like photo eyes and valves often sit on a device network built on CAN bus (DeviceNet is the best known one). It’s a single trunk cable with two signal wires, CAN high and CAN low, and every node hears everything.',
+    'A CAN network has three rules. Every node has its own address from 0 to 63. Every node runs at the same bit rate. And the trunk needs a 121 Ω terminating resistor at each end, and nowhere else, so signals don’t bounce back.',
+    'A new section of conveyor just went in and its network is a mess. Make every node’s light solid green.',
+  ],
+  hints: [
+    'Fit a terminating resistor at each end of the trunk by clicking the “open end” buttons. With one missing, every node shows flashing red because frames get garbled.',
+    'Both photo eyes are still at address 63, the factory default. The second one refuses to go online (solid red). Give them their own addresses, for example 1 and 2.',
+    'Valve_Bank is set to 500 kbit/s but the scanner runs at 125. It can’t understand anything and goes “bus off”. Set it to 125 kbit/s.',
+    'Starter_1 is flashing green: it’s healthy but nobody is talking to it. Like the I/O tree on Ethernet, the scanner only exchanges data with nodes in its scan list. Tick it.',
+  ],
+  panels: ['can'],
+  start: { devices: [], io: [], aliases: [], can: { nodes: canNodes(false), termStart: false, termEnd: false } },
+  checks: [
+    {
+      name: 'The trunk is terminated at both ends',
+      test: (_, a) => a.can?.bus ?? null,
+    },
+    { name: 'Eye_Infeed is online', test: canNodeOk('Eye_Infeed') },
+    { name: 'Eye_Outfeed is online', test: canNodeOk('Eye_Outfeed') },
+    { name: 'Valve_Bank is online', test: canNodeOk('Valve_Bank') },
+    { name: 'Starter_1 is online', test: canNodeOk('Starter_1') },
+  ],
+  solution: { devices: [], io: [], aliases: [], can: { nodes: canNodes(true), termStart: true, termEnd: true } },
+}
+
+/* -------------------------------------------------------------------------- */
+/* Networks 9: CAN frames and arbitration                                      */
+/* -------------------------------------------------------------------------- */
+
+const frameList = (ids: [string, string, string, string]): CanFrame[] => [
+  { id: 'temp', name: 'Temperature log', sender: 'Oven sensor', canId: ids[0], data: '00 B4' },
+  { id: 'speed', name: 'Motor speed', sender: 'Conveyor drive', canId: ids[1], data: '05 DC' },
+  { id: 'jam', name: 'Jam alarm', sender: 'Jam sensor', canId: ids[2], data: '01' },
+  { id: 'estop', name: 'E-stop pressed', sender: 'Safety relay', canId: ids[3], data: '01' },
+]
+
+const PRIORITY = ['estop', 'jam', 'speed', 'temp']
+const PRIORITY_NAMES = 'E-stop, then jam alarm, then motor speed, then temperature log'
+
+const frameOrderProblem = (p: NetProject): string | null => {
+  const frames = p.frames ?? []
+  const bad = frameProblems(frames)
+  const first = Object.keys(bad)[0]
+  if (first) return `${frames.find((f) => f.id === first)!.name}: ${bad[first]}`
+  return null
+}
+
+export const canFrames: NetPlay = {
+  brief: [
+    'On a raw CAN bus there are no addresses on the messages. Each frame starts with an ID that says what the data is, and any node that cares listens for it.',
+    'When two nodes start talking at the same instant, they settle it bit by bit as they send their IDs. A 0 bit overrides a 1, so the lowest ID always wins and the other node waits. That’s called arbitration, and it makes the ID the priority.',
+    `Someone numbered these frames backwards: the temperature log beats the E-stop! Renumber them so the order is ${PRIORITY_NAMES}. Then answer two questions.`,
+  ],
+  hints: [
+    'Look at “If everyone talks at once”. Right now the temperature log goes first. You want the E-stop on top.',
+    'Lower ID means higher priority. One answer: E-stop 0x010, jam alarm 0x020, motor speed 0x100, temperature log 0x400. Any IDs in the right order work, as long as they’re unique and no higher than 0x7FF.',
+    'Use “Watch two frames race” to see where two IDs first differ. The one with the 0 at that bit wins.',
+    'Data bytes are in hex. 05 DC as one number is 0x05DC. That’s 5 × 256 + 220 (DC in hex is 220).',
+    '0x0F0 is 000 1111 0000 and 0x0F8 is 000 1111 1000. Find the first bit where they differ.',
+  ],
+  panels: ['frames'],
+  questions: [
+    { id: 'rpm', question: 'The motor speed frame carries 05 DC: the speed in RPM as one number, high byte first. What’s the speed?', placeholder: 'RPM' },
+    { id: 'race', question: 'Frames with IDs 0x0F0 and 0x0F8 start at the same instant. Which ID gets the bus first?', placeholder: 'e.g. 0x123' },
+  ],
+  start: { devices: [], io: [], aliases: [], frames: frameList(['0x080', '0x100', '0x200', '0x400']), answers: {} },
+  checks: [
+    { name: 'Every ID is valid and unique', test: frameOrderProblem },
+    {
+      name: 'The E-stop always wins',
+      test: (p) => {
+        if (frameOrderProblem(p)) return 'Fix the IDs first.'
+        return busOrder(p.frames ?? [])[0]?.id === 'estop' ? null : 'Another frame has a lower ID than the E-stop, so it could make the E-stop wait. The E-stop needs the lowest ID of all.'
+      },
+    },
+    {
+      name: 'The rest are in priority order',
+      test: (p) => {
+        if (frameOrderProblem(p)) return 'Fix the IDs first.'
+        const order = busOrder(p.frames ?? []).map((f) => f.id)
+        return order.join() === PRIORITY.join() ? null : `They win the bus in the wrong order. It should be ${PRIORITY_NAMES}: give each a lower ID than the one after it.`
+      },
+    },
+    {
+      name: 'You read the motor speed',
+      test: (p) => (Number(p.answers?.rpm?.trim()) === 0x05dc ? null : 'Not quite. 0x05DC = 5 × 256 + 13 × 16 + 12.'),
+    },
+    {
+      name: 'You picked the arbitration winner',
+      test: (p) => (parseCanId(p.answers?.race ?? '') === 0x0f0 ? null : 'Not quite. Compare the bits from the left: where they first differ, the one with a 0 wins.'),
+    },
+  ],
+  solution: { devices: [], io: [], aliases: [], frames: frameList(['0x400', '0x100', '0x020', '0x010']), answers: { rpm: '1500', race: '0x0F0' } },
 }

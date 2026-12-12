@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { LedDot, LedLegend } from './Led'
+import { CanBusPanel, FramesPanel, QuestionsPanel } from './CanPanels'
 import { analyze, findTag, ioAddresses, resolveAddress } from './analyze'
-import { KIND_NAMES, MODULE_NAMES, TRIGGERS, type Consumed, type CtrlTag, type IoEntry, type Led, type ModuleType, type MsgConfig, type MsgTrigger, type NetDevice, type NetPlay, type NetProject } from './types'
+import { KIND_NAMES, MODULE_NAMES, TRIGGERS, type Consumed, type CtrlTag, type IoEntry, type ModuleType, type MsgConfig, type MsgTrigger, type NetDevice, type NetPlay, type NetProject } from './types'
 
 interface Props {
   play: NetPlay
@@ -11,14 +13,6 @@ interface Props {
 
 const newId = () => `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
-const LED_TEXT: Record<Led, string> = {
-  off: 'Off: no power, no cable, or no IP address',
-  green: 'Solid green: connected and talking',
-  'flash-green': 'Flashing green: has an address, but no connection',
-  'flash-red': 'Flashing red: a connection failed or timed out',
-  red: 'Solid red: duplicate IP address',
-}
-
 /** A made-up live value for another controller's tag, so data visibly moves. */
 function liveValue(tag: CtrlTag, t: number): string {
   if (tag.type === 'BOOL') return Math.floor(t / 3) % 2 ? 'ON (1)' : 'OFF (0)'
@@ -26,24 +20,20 @@ function liveValue(tag: CtrlTag, t: number): string {
   return (120 + 10 * Math.sin(t / 3)).toFixed(1)
 }
 
-export function LedDot({ led, label }: { led: Led; label: string }) {
-  return <span className={`net-led ${led}`} role="img" aria-label={`${label}: ${LED_TEXT[led]}`} title={LED_TEXT[led]} />
-}
-
 /** Network diagram, device settings and controller I/O configuration. */
 export function NetWorkbench({ play, project, onProjectChange, actions }: Props) {
   const analysis = useMemo(() => analyze(project), [project])
-  const [selectedId, setSelectedId] = useState<string>(project.devices.find((d) => !d.locked)?.id ?? project.devices[0].id)
+  const [selectedId, setSelectedId] = useState<string | undefined>(project.devices.find((d) => !d.locked)?.id ?? project.devices[0]?.id)
   const [entryId, setEntryId] = useState<string | null>(project.io.find((e) => !e.locked)?.id ?? null)
   /** Field inputs the player has switched on, by "deviceId:slot:point". */
   const [field, setField] = useState<Record<string, boolean>>({})
 
   const selected = project.devices.find((d) => d.id === selectedId) ?? project.devices[0]
-  const status = analysis.devices[selected.id]
+  const status = selected ? analysis.devices[selected.id] : undefined
   const entry = project.io.find((e) => e.id === entryId)
 
   const changeDevice = (patch: Partial<NetDevice>) =>
-    onProjectChange({ ...project, devices: project.devices.map((d) => (d.id === selected.id ? { ...d, ...patch } : d)) })
+    onProjectChange({ ...project, devices: project.devices.map((d) => (d.id === selected?.id ? { ...d, ...patch } : d)) })
   const changeEntry = (patch: Partial<IoEntry>) =>
     entry && onProjectChange({ ...project, io: project.io.map((e) => (e.id === entry.id ? { ...e, ...patch } : e)) })
   const addEntry = (kind: IoEntry['kind']) => {
@@ -72,7 +62,7 @@ export function NetWorkbench({ play, project, onProjectChange, actions }: Props)
   const consumed = project.consumed ?? []
   const changeConsumed = (id: string, patch: Partial<Consumed>) =>
     onProjectChange({ ...project, consumed: consumed.map((c) => (c.id === id ? { ...c, ...patch } : c)) })
-  const toggleProduced = (tag: string, on: boolean) => changeDevice({ tags: selected.tags?.map((t) => (t.name === tag ? { ...t, produced: on } : t)) })
+  const toggleProduced = (tag: string, on: boolean) => changeDevice({ tags: selected?.tags?.map((t) => (t.name === tag ? { ...t, produced: on } : t)) })
   const msgTarget = msg ? project.devices.find((d) => d.ip.trim() === msg.targetIp.trim() && d.kind === 'controller' && !d.mine) : undefined
   const msgRemote = msg && msgTarget ? findTag(msgTarget, msg.remoteTag) : undefined
 
@@ -80,6 +70,14 @@ export function NetWorkbench({ play, project, onProjectChange, actions }: Props)
     <div className="bench net-bench">
       <div className="toolbar">{actions}</div>
 
+      {project.can && analysis.can && <CanBusPanel bus={project.can} analysis={analysis.can} onChange={(can) => onProjectChange({ ...project, can })} />}
+      {play.panels.includes('frames') && project.frames && <FramesPanel frames={project.frames} onChange={(frames) => onProjectChange({ ...project, frames })} />}
+      {play.questions && (
+        <QuestionsPanel questions={play.questions} answers={project.answers ?? {}} onChange={(answers) => onProjectChange({ ...project, answers })} />
+      )}
+
+      {selected && status && (
+      <>
       <div className="net-diagram" aria-label="Network">
         <div className="net-switch">
           <span>Network switch</span>
@@ -196,16 +194,7 @@ export function NetWorkbench({ play, project, onProjectChange, actions }: Props)
             </div>
           )}
           {selected.kind === 'drive' && <p className="net-note">A drive (VFD) controls a motor’s speed. Over the network it takes start, stop and speed commands and reports its status and faults.</p>}
-          <details className="net-legend">
-            <summary>What do the lights mean?</summary>
-            <ul>
-              {(Object.keys(LED_TEXT) as Led[]).map((l) => (
-                <li key={l}>
-                  <LedDot led={l} label="Example" /> {LED_TEXT[l]}
-                </li>
-              ))}
-            </ul>
-          </details>
+          <LedLegend />
         </div>
 
         {play.panels.includes('io') && (
@@ -420,6 +409,8 @@ export function NetWorkbench({ play, project, onProjectChange, actions }: Props)
         </div>
       )}
       </div>
+      </>
+      )}
 
       {play.panels.includes('aliases') && (
         <div className="net-panel">

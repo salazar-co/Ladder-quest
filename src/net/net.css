@@ -297,3 +297,97 @@
 .net-aliases select {
   max-width: 100%;
 }
+
+/* CAN bus ------------------------------------------------------------------ */
+.can-trunk {
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+}
+.can-line {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: space-around;
+  padding-top: 1.4rem;
+  border-top: 4px solid #a3a3a3;
+  margin-top: 1rem;
+}
+.bench .can-term {
+  margin-top: 0.35rem;
+  font-size: 0.75rem;
+  padding: 2px 6px;
+  border-style: dashed;
+  color: #fca5a5;
+}
+.bench .can-term.on {
+  border-style: solid;
+  border-color: #facc15;
+  color: #facc15;
+  background: #422006;
+}
+.net-cable.can-drop {
+  top: -1.4rem;
+  height: 1.35rem;
+  background: #a3a3a3;
+}
+.bench .can-node {
+  min-width: 130px;
+}
+.can-id {
+  font: inherit;
+  font-family: ui-monospace, monospace;
+  width: 6rem;
+  padding: 3px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: #111827;
+  color: inherit;
+}
+.can-problem {
+  font-size: 0.8rem;
+  margin-top: 0.2rem;
+}
+.can-race {
+  margin-top: 0.5rem;
+}
+.can-bits {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0.2rem 0;
+  font-family: ui-monospace, monospace;
+}
+.can-bits-name {
+  width: 9rem;
+  font-family: inherit;
+  font-size: 0.85rem;
+}
+.can-bit {
+  width: 1.2rem;
+  text-align: center;
+  background: #111827;
+  border-radius: 3px;
+}
+.can-bit.decide {
+  background: #854d0e;
+  color: #fde68a;
+}
+.can-bit.lost {
+  opacity: 0.3;
+}
+.can-question {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.6rem 0;
+}
+.can-question input {
+  font: inherit;
+  max-width: 14rem;
+  padding: 4px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: #111827;
+  color: inherit;
+}

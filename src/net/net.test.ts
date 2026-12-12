@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LEVELS } from '../game/levels'
-import { addressProblem, analyze, ioStatus, parseIp, resolveAddress, sameNetwork } from './analyze'
+import { addressProblem, analyze, analyzeCan, busOrder, ioStatus, parseCanId, parseIp, resolveAddress, sameNetwork } from './analyze'
 import { checkNet } from './check'
 import type { NetProject } from './types'
 
@@ -40,8 +40,8 @@ describe('network levels', () => {
       it('fails with its starting setup', () => {
         expect(checkNet(play.start, play.checks).passed).toBe(false)
       })
-      it('has a controller the player is programming', () => {
-        expect(play.start.devices.filter((d) => d.mine)).toHaveLength(1)
+      it('has one controller the player is programming, if it has an Ethernet network', () => {
+        if (play.start.devices.length > 0) expect(play.start.devices.filter((d) => d.mine)).toHaveLength(1)
       })
     })
   }
@@ -147,5 +147,38 @@ describe('diagnose level', () => {
     const s = analyze(p).devices.io
     expect(s.ns).toBe('flash-red')
     expect(s.notes[0]).toContain('keying mismatch')
+  })
+})
+
+describe('CAN bus', () => {
+  const play = net(28)
+  const a = analyzeCan(play.start.can!)
+
+  it('reports a missing terminator for the whole bus', () => {
+    expect(a.bus).toContain('Neither end')
+    expect(analyzeCan({ ...play.start.can!, termStart: true }).bus).toContain('right-hand end')
+  })
+  it('shows the duplicate address and the wrong bit rate as solid red', () => {
+    expect(a.nodes.pe1.ns).toBe('flash-red')
+    expect(a.nodes.pe2).toMatchObject({ ns: 'red' })
+    expect(a.nodes.pe2.notes[0]).toContain('Duplicate address')
+    expect(a.nodes.vlv.notes[0]).toContain('Bus off')
+  })
+  it('a node left out of the scan list flashes green', () => {
+    const fixed = play.solution.can!
+    const s = analyzeCan({ ...fixed, nodes: fixed.nodes.map((n) => (n.id === 'mtr' ? { ...n, scanned: false } : n)) })
+    expect(s.nodes.mtr.ns).toBe('flash-green')
+  })
+
+  it('parses hex IDs and orders frames lowest first', () => {
+    expect(parseCanId('0x7FF')).toBe(0x7ff)
+    expect(parseCanId('800')).toBeNull()
+    expect(parseCanId('0x1G0')).toBeNull()
+    expect(busOrder(net(29).solution.frames!).map((f) => f.id)).toEqual(['estop', 'jam', 'speed', 'temp'])
+  })
+  it('a duplicate frame ID fails with a reason', () => {
+    const p29 = net(29)
+    const p: NetProject = { ...p29.solution, frames: p29.solution.frames!.map((f) => (f.id === 'jam' ? { ...f, canId: '0x010' } : f)) }
+    expect(checkNet(p, p29.checks).results[0].message).toContain('unique')
   })
 })

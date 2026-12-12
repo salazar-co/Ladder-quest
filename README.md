@@ -60,7 +60,9 @@ their status lights, add a remote I/O drop to the controller's I/O configuration
 RPI and alias tags), then run a VFD over the network: start, stop, a speed reference in 0.01 Hz,
 status feedback, fault codes and safe fault resets. Then you read a count from another controller
 with a message (read vs write, paths, triggering), share a tag with produced and consumed tags,
-and troubleshoot a dead line from its status lights.
+and troubleshoot a dead line from its status lights. The last two levels go down to CAN bus:
+wiring a CAN device network (terminators, node addresses, bit rate, scan list), then frame IDs,
+arbitration and reading hex data bytes.
 
 Play it at https://salazar-co.github.io/Ladder-quest/.
 
