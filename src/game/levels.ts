@@ -1,13 +1,15 @@
 import { rung, type Program, type TagValues } from '../engine'
 import type { LevelTest } from './checker'
 import type { HmiPlay } from '../hmi/types'
+import type { NetPlay } from '../net/types'
 import type { Device, IoTag, Plant } from './io'
 import { stMotor, stOven, stTower, stTraffic, type StPlay } from './levelsAdvanced'
 import { hmiAlarms, hmiConveyor, hmiDiagnose, hmiScreens, hmiTank } from './levelsHmi'
 import { analogTank, batchScale, fixMixer, pumpAlarms, trafficLight } from './levelsIntermediate'
+import { canFrames, canWiring, driveControl, driveFaults, netAddresses, netDiagnose, netMessage, netProduced, netRemoteIo } from './levelsNetwork'
 import { level4, level5, level6 } from './levelsTimers'
 
-export type Track = 'beginner' | 'intermediate' | 'hmi' | 'advanced'
+export type Track = 'beginner' | 'intermediate' | 'hmi' | 'advanced' | 'network'
 
 export interface LevelInfo {
   /** Unique level number, used in links and saved progress. */
@@ -23,9 +25,11 @@ export interface LevelInfo {
   hmi?: HmiPlay
   /** Structured text levels: the program is typed, not drawn. */
   st?: StPlay
+  /** Network levels: the player configures devices and connections. */
+  net?: NetPlay
 }
 
-export const isPlayable = (level: LevelInfo): boolean => Boolean(level.play || level.hmi || level.st)
+export const isPlayable = (level: LevelInfo): boolean => Boolean(level.play || level.hmi || level.st || level.net)
 
 export interface LevelPlay {
   /** A short story: what the machine is and what "working" means. */
@@ -400,6 +404,78 @@ export const LEVELS: LevelInfo[] = [
     teaches: ['CASE state machines', 'Step transitions', 'Timers per state'],
     st: stTraffic,
   },
+  {
+    track: 'network',
+    number: 21,
+    machine: 'Addresses on the line',
+    goal: 'Give every device on the packing line a working IP address.',
+    teaches: ['IP addresses and subnet masks', 'Duplicate addresses', 'Reading network status lights'],
+    net: netAddresses,
+  },
+  {
+    track: 'network',
+    number: 22,
+    machine: 'Remote I/O drop',
+    goal: 'Add a remote I/O rack to the controller and give its wires friendly names.',
+    teaches: ['The I/O configuration (I/O tree)', 'Slots, cards and keying', 'RPI', 'Alias tags'],
+    net: netRemoteIo,
+  },
+  {
+    track: 'network',
+    number: 23,
+    machine: 'Pump drive over the network',
+    goal: 'Start, stop and set the speed of a VFD with network tags instead of wires.',
+    teaches: ['Drive output and input tags (:O and :I)', 'Speed reference units', 'Command vs feedback'],
+    play: driveControl,
+  },
+  {
+    track: 'network',
+    number: 24,
+    machine: 'Drive faults',
+    goal: 'Show a drive fault and its code on the panel, and reset it safely.',
+    teaches: ['Fault status and fault codes', 'Clearing faults', 'No restart after a fault'],
+    play: driveFaults,
+  },
+  {
+    track: 'network',
+    number: 25,
+    machine: 'Ask the palletizer',
+    goal: 'Read a count from another controller with a message.',
+    teaches: ['MSG read vs write', 'Message paths', 'Triggering a message with a timer'],
+    net: netMessage,
+  },
+  {
+    track: 'network',
+    number: 26,
+    machine: 'Share the line speed',
+    goal: 'Send a tag between controllers on a schedule with produced and consumed tags.',
+    teaches: ['Produced and consumed tags', 'Matching data types', 'When to use them instead of a message'],
+    net: netProduced,
+  },
+  {
+    track: 'network',
+    number: 27,
+    machine: 'Network down!',
+    goal: 'Read the status lights and fix three network faults on a dead line.',
+    teaches: ['Troubleshooting from status lights', 'Link vs address vs configuration faults'],
+    net: netDiagnose,
+  },
+  {
+    track: 'network',
+    number: 28,
+    machine: 'Wire up the CAN bus',
+    goal: 'Get every node on a CAN device network online.',
+    teaches: ['CAN trunk and terminating resistors', 'Node addresses 0 to 63', 'Bit rate', 'Scan lists'],
+    net: canWiring,
+  },
+  {
+    track: 'network',
+    number: 29,
+    machine: 'Who talks first?',
+    goal: 'Number CAN frames so the E-stop always wins, and read a frame’s data.',
+    teaches: ['CAN frame IDs', 'Arbitration: lowest ID wins', 'Reading hex data bytes'],
+    net: canFrames,
+  },
 ]
 
 export const TRACKS: { id: Track; name: string; blurb: string; needs?: Track }[] = [
@@ -412,6 +488,12 @@ export const TRACKS: { id: Track; name: string; blurb: string; needs?: Track }[]
   },
   { id: 'hmi', name: 'HMI', blurb: 'Build operator screens on top of your programs, and use them to find faults.', needs: 'beginner' },
   { id: 'advanced', name: 'Advanced', blurb: 'Beyond ladder: structured text, with formulas, IF and CASE state machines.', needs: 'intermediate' },
+  {
+    id: 'network',
+    name: 'Networks',
+    blurb: 'Industrial Ethernet, drives and CAN bus: IP addresses, remote I/O, running a VFD over the network, messages between controllers, finding comms faults, and CAN wiring and frames.',
+    needs: 'intermediate',
+  },
 ]
 
 /** "Level 3" for beginners, "Intermediate 1" for the other tracks. */

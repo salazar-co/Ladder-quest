@@ -69,7 +69,7 @@ function checkInstruction(el: Instruction, known: Map<string, TagDefinition>): s
   if (specs) return checkOperands(el, specs, known)
   if (!el.tag) return `an ${el.op} instruction has no tag. Pick which tag it should use.`
 
-  const [base, member] = el.tag.split('.')
+  const [base, member] = splitTag(el.tag, known)
   const def = known.get(base)
   if (!def) return `"${el.tag}" isn't a tag in this level. Check the spelling or pick one from the tag list.`
 
@@ -113,7 +113,7 @@ function checkOperands(el: Instruction, specs: { label: string; dest?: boolean }
       if (spec.dest) return `${el.op}'s ${spec.label} must be a tag to store the result in, not the number ${operand}.`
       continue
     }
-    const [base, member] = operand.split('.')
+    const [base, member] = splitTag(operand, known)
     const def = known.get(base)
     if (!def) return `"${operand}" isn't a tag in this level. Check the spelling or pick one from the list.`
     if (spec.dest) {
@@ -124,6 +124,16 @@ function checkOperands(el: Instruction, specs: { label: string; dest?: boolean }
     if (!ok) return `${el.op} works with numbers, but "${operand}" isn't one. Try a DINT or REAL tag, or a timer's .ACC.`
   }
   return null
+}
+
+/**
+ * "Fan_Delay.DN" is the DN member of Fan_Delay. A tag whose own name has a dot,
+ * like a network device's "Pump_Drive:O.Start", is matched whole first.
+ */
+function splitTag(name: string, known: Map<string, TagDefinition>): [string, string | undefined] {
+  if (known.has(name)) return [name, undefined]
+  const dot = name.lastIndexOf('.')
+  return dot < 0 ? [name, undefined] : [name.slice(0, dot), name.slice(dot + 1)]
 }
 
 function walk(elements: Element[], visit: (el: Element) => void) {

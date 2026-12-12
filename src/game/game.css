@@ -397,3 +397,26 @@ button.link {
 .track.locked .level {
   opacity: 0.75;
 }
+
+.drive-keypad {
+  display: grid;
+  place-items: center;
+  width: 92px;
+  padding: 6px 4px;
+  border-radius: 6px;
+  border: 3px solid #0f766e;
+  background: #052e2b;
+  font-family: ui-monospace, monospace;
+  color: #5eead4;
+}
+.drive-keypad.faulted {
+  border-color: #b91c1c;
+  color: #fca5a5;
+  background: #2a0a0a;
+}
+.drive-hz {
+  font-size: 1.1rem;
+}
+.drive-state {
+  font-size: 0.75rem;
+}
