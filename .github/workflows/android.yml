@@ -28,7 +28,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
+      # ubuntu-latest ships the Android SDK with licenses accepted; Gradle
+      # downloads any missing platform or build tools on its own.
       - uses: gradle/actions/setup-gradle@v4
 
       - run: npm ci
