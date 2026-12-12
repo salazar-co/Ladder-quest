@@ -96,3 +96,56 @@ describe('remote I/O level', () => {
     expect(r?.live).toBe(true)
   })
 })
+
+describe('message level', () => {
+  const play = net(25)
+  const withMsg = (patch: object): NetProject => ({ ...play.solution, msg: { ...play.solution.msg!, ...patch } })
+
+  it('a wrong slot is a path error', () => {
+    expect(analyze(withMsg({ slot: '2' })).msg?.problem).toContain('Path error')
+  })
+  it('a missing tag lists the real ones', () => {
+    expect(analyze(withMsg({ remoteTag: 'PalletCount' })).msg?.problem).toContain('Pallet_Count')
+  })
+  it('tag names are not case-sensitive', () => {
+    expect(analyze(withMsg({ remoteTag: 'pallet_count' })).msg?.ok).toBe(true)
+  })
+  it('pointing at the HMI explains why', () => {
+    expect(analyze(withMsg({ targetIp: '192.168.1.40' })).msg?.problem).toContain('HMI')
+  })
+  it('a type mismatch is refused', () => {
+    expect(analyze(withMsg({ localTag: 'Filler_Speed' })).msg?.problem).toContain('Type mismatch')
+  })
+  it('fire-once and fire-every-scan both fail with a reason', () => {
+    expect(checkNet(withMsg({ trigger: 'once' }), play.checks).results.find((r) => !r.passed)?.message).toContain('freezes')
+    expect(checkNet(withMsg({ trigger: 'scan' }), play.checks).results.find((r) => !r.passed)?.message).toContain('hogs')
+  })
+})
+
+describe('produced/consumed level', () => {
+  const play = net(26)
+  it('a type mismatch is a size mismatch', () => {
+    const p: NetProject = { ...play.solution, consumed: play.solution.consumed!.map((c) => ({ ...c, type: 'DINT' as const })) }
+    expect(Object.values(analyze(p).consumed)[0].problem).toContain('Size mismatch')
+  })
+  it('forgetting to produce the tag says so', () => {
+    const p: NetProject = { ...play.solution, devices: play.solution.devices.map((d) => (d.id === 'fill' ? { ...d, tags: d.tags!.map((t) => ({ ...t, produced: false })) } : d)) }
+    expect(Object.values(analyze(p).consumed)[0].problem).toContain('isn’t set as a produced tag')
+  })
+})
+
+describe('diagnose level', () => {
+  const a = analyze(net(27).start)
+  it('shows each fault on the right light', () => {
+    expect(a.devices.hmi).toMatchObject({ link: false, ns: 'off' })
+    expect(a.devices.drv.ns).toBe('red')
+    expect(a.devices.io.ns).toBe('red')
+  })
+  it('after fixing the address the I/O drop flashes red for the wrong card', () => {
+    const start = net(27).start
+    const p: NetProject = { ...start, devices: start.devices.map((d) => (d.id === 'drv' ? { ...d, ip: '192.168.1.30' } : d)) }
+    const s = analyze(p).devices.io
+    expect(s.ns).toBe('flash-red')
+    expect(s.notes[0]).toContain('keying mismatch')
+  })
+})

@@ -326,3 +326,171 @@ export const driveFaults: LevelPlay = {
 
 /** Level 3 needs its own drive model (no blocking switch). */
 driveControl.plant = drivePlant(DRIVE)
+
+/* -------------------------------------------------------------------------- */
+/* Networks 5: a message to another controller                                 */
+/* -------------------------------------------------------------------------- */
+
+const ioEntry = { id: 'e-io', kind: 'adapter' as const, name: 'Conveyor_IO', ip: '192.168.1.20', modules: ['in8' as const, 'out8' as const], rpi: 20 }
+
+const packerTags = (): NetDevice['tags'] => [
+  { name: 'Pallets_Done', type: 'DINT', description: 'Pallets finished today, for the HMI' },
+  { name: 'Filler_Speed', type: 'REAL', description: 'Filler line speed, bottles per minute' },
+]
+const plcWithTags = (): NetDevice => ({ ...plc(), tags: packerTags() })
+const palletizer = (): NetDevice => ({
+  id: 'pal',
+  kind: 'controller',
+  name: 'Palletizer_PLC',
+  ip: '192.168.1.50',
+  mask: MASK,
+  plugged: true,
+  locked: true,
+  slot: 0,
+  tags: [
+    { name: 'Pallet_Target', type: 'DINT', description: 'Pallets to build today' },
+    { name: 'Pallet_Count', type: 'DINT', description: 'Pallets finished today' },
+    { name: 'Wrapper_Ready', type: 'BOOL', description: 'Stretch wrapper is ready' },
+  ],
+})
+
+const emptyMsg = { type: '' as const, remoteTag: '', localTag: 'Pallets_Done', targetIp: '', slot: '', trigger: '' as const }
+
+export const netMessage: NetPlay = {
+  brief: [
+    'The palletizer at the end of the line has its own controller. The packer’s HMI should show how many pallets are finished, but that number lives in the palletizer, in a tag called Pallet_Count.',
+    'A message (MSG instruction) asks another controller for data over the network. You set the message type, which tag to read, where to put it, and the path to the other controller.',
+    'Set up a message that keeps Pallets_Done up to date with the palletizer’s Pallet_Count.',
+  ],
+  hints: [
+    'Click Palletizer_PLC in the network to see its address and its tags, with live values.',
+    'You want data from the other controller, so the message type is Read. The remote tag is Pallet_Count and the destination here is Pallets_Done.',
+    'The path is how the message finds the other controller: out the Ethernet port, to 192.168.1.50, then across its rack to the slot the controller sits in. Its slot is 0.',
+    'A message only fires when its rung goes from false to true. If the rung is always true it fires once and the number freezes. If it re-fires the instant it’s done, it floods the network. A 1 second timer is the usual answer.',
+  ],
+  panels: ['msg'],
+  start: { devices: [plcWithTags(), ioDrop(), drive(), hmi(), palletizer()], io: [driveEntry, ioEntry], aliases: [], msg: emptyMsg },
+  checks: [
+    { name: 'The message gets through', test: (_, a) => (a.msg?.ok ? null : (a.msg?.problem ?? 'There’s no message set up.')) },
+    {
+      name: 'It reads rather than writes',
+      test: (p) =>
+        p.msg?.type === 'read'
+          ? null
+          : 'A Write would send your number to the palletizer and overwrite its count! You want to Read the palletizer’s data into this controller.',
+    },
+    {
+      name: 'Pallets_Done gets the finished count',
+      test: (p) =>
+        p.msg?.remoteTag.trim().toLowerCase() === 'pallet_count' && p.msg.localTag.trim().toLowerCase() === 'pallets_done'
+          ? null
+          : 'Read the palletizer’s Pallet_Count (pallets finished) into Pallets_Done. Pallet_Target is how many it should build, not how many it has.',
+    },
+    {
+      name: 'The count stays up to date without flooding the network',
+      test: (p) =>
+        p.msg?.trigger === 'timer'
+          ? null
+          : p.msg?.trigger === 'once'
+            ? 'With the rung always true the message fires once at power-up and never again, so Pallets_Done freezes. Re-fire it with a timer.'
+            : 'Re-firing the moment it’s done sends a message every few scans, hundreds a second, to get a number that changes every few minutes. That hogs the network. Use a 1 second timer.',
+    },
+  ],
+  solution: {
+    devices: [plcWithTags(), ioDrop(), drive(), hmi(), palletizer()],
+    io: [driveEntry, ioEntry],
+    aliases: [],
+    msg: { type: 'read', remoteTag: 'Pallet_Count', localTag: 'Pallets_Done', targetIp: '192.168.1.50', slot: '0', trigger: 'timer' },
+  },
+}
+
+/* -------------------------------------------------------------------------- */
+/* Networks 6: produced and consumed tags                                      */
+/* -------------------------------------------------------------------------- */
+
+const filler = (produced = false): NetDevice => ({
+  id: 'fill',
+  kind: 'controller',
+  name: 'Filler_PLC',
+  ip: '192.168.1.60',
+  mask: MASK,
+  plugged: true,
+  locked: true,
+  tags: [
+    { name: 'Bottle_Count', type: 'DINT', description: 'Bottles filled today' },
+    { name: 'Line_Speed', type: 'REAL', description: 'Bottles per minute', produced },
+    { name: 'Filler_Running', type: 'BOOL', description: 'Filler is running' },
+  ],
+})
+
+export const netProduced: NetPlay = {
+  brief: [
+    'The packer must run at the same speed as the filler upstream, or bottles pile up. The filler controller knows its Line_Speed. The packer needs it all the time, quickly.',
+    'For data that must flow constantly, controllers use produced and consumed tags instead of messages. The filler produces Line_Speed, and the packer consumes it into its own Filler_Speed tag. The data is sent on a schedule (the RPI) without any rungs.',
+    'Set up both ends so Filler_Speed in the packer follows the filler’s Line_Speed.',
+  ],
+  hints: [
+    'Click Filler_PLC and tick Produced next to Line_Speed. Now the filler is willing to send it.',
+    'The consumer needs a connection to the producer, like any I/O. In the I/O configuration click “+ Controller”, name it Filler_PLC and give it the address 192.168.1.60.',
+    'In Consumed tags click “+ Consumed tag”. Name it Filler_Speed, pick Filler_PLC as the producer, and type Line_Speed as the remote tag.',
+    'Both ends must match exactly in type. Line_Speed is a REAL (it has decimals), so the consumed tag must be a REAL too.',
+  ],
+  panels: ['io', 'produce'],
+  start: { devices: [plcWithTags(), ioDrop(), drive(), hmi(), filler()], io: [driveEntry, ioEntry], aliases: [], consumed: [] },
+  checks: [
+    { name: 'The filler controller is in the I/O configuration', test: connectedAt('192.168.1.60', 'The filler controller') },
+    {
+      name: 'The filler produces Line_Speed',
+      test: (p) => (p.devices.find((d) => d.id === 'fill')?.tags?.find((t) => t.name === 'Line_Speed')?.produced ? null : 'Line_Speed isn’t marked Produced in Filler_PLC, so it never goes out on the network.'),
+    },
+    {
+      name: 'Filler_Speed receives it',
+      test: (p, a) => {
+        const c = (p.consumed ?? []).find((x) => x.name === 'Filler_Speed')
+        if (!c) return 'Add a consumed tag named Filler_Speed in the packer.'
+        return a.consumed[c.id].ok ? null : a.consumed[c.id].problem!
+      },
+    },
+  ],
+  solution: {
+    devices: [plcWithTags(), ioDrop(), drive(), hmi(), filler(true)],
+    io: [driveEntry, ioEntry, { id: 'e-fill', kind: 'controller', name: 'Filler_PLC', ip: '192.168.1.60', modules: [], rpi: 50 }],
+    aliases: [],
+    consumed: [{ id: 'c1', name: 'Filler_Speed', type: 'REAL', producer: 'Filler_PLC', remoteTag: 'Line_Speed', rpi: 50 }],
+  },
+}
+
+/* -------------------------------------------------------------------------- */
+/* Networks 7: network down! (diagnose)                                        */
+/* -------------------------------------------------------------------------- */
+
+export const netDiagnose: NetPlay = {
+  brief: [
+    'Night shift calls: “The packer line is dead and the screen is black!” You walk up with your laptop. Three different things are wrong.',
+    'Don’t guess. Read the lights first. Each device’s link and NS lights, and the warnings in the I/O configuration, tell you where to look.',
+    'Fix all three so every light is solid green.',
+  ],
+  hints: [
+    'Start with the lights. LINK off means a cable problem. NS solid red means a duplicate address. Flashing red on a device means the controller tried to connect and failed.',
+    'Packer_HMI has no link light at all. Someone knocked its cable out of the switch. Click it and tick “Cable plugged into the switch”.',
+    'Conveyor_IO and Pump_Drive are both solid red. Somebody replaced the drive and the new one came up at 192.168.1.20, the I/O drop’s address. The I/O configuration expects the drive at 192.168.1.30.',
+    'Conveyor_IO is still flashing red. Open its entry in the I/O configuration: one card doesn’t match what’s really in the rack.',
+  ],
+  panels: ['io'],
+  cables: true,
+  start: {
+    devices: [plc(), { ...ioDrop(), locked: false }, drive('192.168.1.20', false), { ...hmi('192.168.1.40', false), plugged: false }],
+    io: [{ ...driveEntry, locked: false }, { ...ioEntry, modules: ['in8', 'in8'] }],
+    aliases: [],
+  },
+  checks: [
+    { name: 'The HMI is back', test: deviceOk('Packer_HMI') },
+    { name: 'The pump drive is connected', test: deviceOk('Pump_Drive') },
+    { name: 'The remote I/O drop is connected', test: deviceOk('Conveyor_IO') },
+  ],
+  solution: {
+    devices: [plc(), { ...ioDrop(), locked: false }, drive('192.168.1.30', false), hmi('192.168.1.40', false)],
+    io: [{ ...driveEntry, locked: false }, ioEntry],
+    aliases: [],
+  },
+}

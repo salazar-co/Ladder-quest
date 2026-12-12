@@ -1,6 +1,6 @@
-import { useMemo, useState, type ReactNode } from 'react'
-import { analyze, ioAddresses, resolveAddress } from './analyze'
-import { KIND_NAMES, MODULE_NAMES, type IoEntry, type Led, type ModuleType, type NetDevice, type NetPlay, type NetProject } from './types'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { analyze, findTag, ioAddresses, resolveAddress } from './analyze'
+import { KIND_NAMES, MODULE_NAMES, TRIGGERS, type Consumed, type CtrlTag, type IoEntry, type Led, type ModuleType, type MsgConfig, type MsgTrigger, type NetDevice, type NetPlay, type NetProject } from './types'
 
 interface Props {
   play: NetPlay
@@ -17,6 +17,13 @@ const LED_TEXT: Record<Led, string> = {
   'flash-green': 'Flashing green: has an address, but no connection',
   'flash-red': 'Flashing red: a connection failed or timed out',
   red: 'Solid red: duplicate IP address',
+}
+
+/** A made-up live value for another controller's tag, so data visibly moves. */
+function liveValue(tag: CtrlTag, t: number): string {
+  if (tag.type === 'BOOL') return Math.floor(t / 3) % 2 ? 'ON (1)' : 'OFF (0)'
+  if (tag.type === 'DINT') return String(140 + Math.floor(t / 2))
+  return (120 + 10 * Math.sin(t / 3)).toFixed(1)
 }
 
 export function LedDot({ led, label }: { led: Led; label: string }) {
@@ -52,6 +59,22 @@ export function NetWorkbench({ play, project, onProjectChange, actions }: Props)
 
   const me = project.devices.find((d) => d.mine)
   const addresses = ioAddresses(project)
+  const live = play.panels.includes('msg') || play.panels.includes('produce')
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    if (!live) return
+    const id = setInterval(() => setSeconds((x) => x + 1), 1000)
+    return () => clearInterval(id)
+  }, [live])
+
+  const msg = project.msg
+  const changeMsg = (patch: Partial<MsgConfig>) => msg && onProjectChange({ ...project, msg: { ...msg, ...patch } })
+  const consumed = project.consumed ?? []
+  const changeConsumed = (id: string, patch: Partial<Consumed>) =>
+    onProjectChange({ ...project, consumed: consumed.map((c) => (c.id === id ? { ...c, ...patch } : c)) })
+  const toggleProduced = (tag: string, on: boolean) => changeDevice({ tags: selected.tags?.map((t) => (t.name === tag ? { ...t, produced: on } : t)) })
+  const msgTarget = msg ? project.devices.find((d) => d.ip.trim() === msg.targetIp.trim() && d.kind === 'controller' && !d.mine) : undefined
+  const msgRemote = msg && msgTarget ? findTag(msgTarget, msg.remoteTag) : undefined
 
   return (
     <div className="bench net-bench">
@@ -146,6 +169,32 @@ export function NetWorkbench({ play, project, onProjectChange, actions }: Props)
               </ol>
             </div>
           )}
+          {selected.kind === 'controller' && selected.tags && (
+            <div>
+              <h4>{selected.mine ? 'Tags in this controller (yours)' : 'Tags in this controller'}</h4>
+              <table className="net-aliases">
+                <tbody>
+                  {selected.tags.map((t) => (
+                    <tr key={t.name}>
+                      <td>
+                        <code>{t.name}</code>
+                        {t.description && <div className="net-note">{t.description}</div>}
+                      </td>
+                      <td>{t.type}</td>
+                      {!selected.mine && <td>{liveValue(t, seconds)}</td>}
+                      {play.panels.includes('produce') && !selected.mine && (
+                        <td>
+                          <label className="net-check">
+                            <input type="checkbox" checked={Boolean(t.produced)} onChange={(e) => toggleProduced(t.name, e.target.checked)} /> Produced
+                          </label>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           {selected.kind === 'drive' && <p className="net-note">A drive (VFD) controls a motor’s speed. Over the network it takes start, stop and speed commands and reports its status and faults.</p>}
           <details className="net-legend">
             <summary>What do the lights mean?</summary>
@@ -183,6 +232,7 @@ export function NetWorkbench({ play, project, onProjectChange, actions }: Props)
             <div className="net-add">
               <button onClick={() => addEntry('adapter')}>+ Remote I/O drop</button>
               <button onClick={() => addEntry('drive')}>+ Drive</button>
+              {play.panels.includes('produce') && <button onClick={() => addEntry('controller')}>+ Controller</button>}
             </div>
             )}
             {entry && (
@@ -251,6 +301,124 @@ export function NetWorkbench({ play, project, onProjectChange, actions }: Props)
             )}
           </div>
         )}
+
+      {play.panels.includes('msg') && msg && (
+        <div className="net-panel">
+          <h3>Message (MSG) setup {me && <span className="net-kind">in {me.name}</span>}</h3>
+          <p className="net-note">A message asks another controller for data (Read) or sends it data (Write), when the rung tells it to.</p>
+          <div className={`net-status ${analysis.msg?.ok ? 'ok' : 'bad'}`}>{analysis.msg?.ok ? '✓ The message gets through (.DN bit on).' : `⚠ Error (.ER bit on): ${analysis.msg?.problem}`}</div>
+          <label className="net-field">
+            Message type
+            <select value={msg.type} onChange={(e) => changeMsg({ type: e.target.value as MsgConfig['type'] })}>
+              <option value="">(pick one)</option>
+              <option value="read">Read (data table read)</option>
+              <option value="write">Write (data table write)</option>
+            </select>
+          </label>
+          <label className="net-field">
+            {msg.type === 'write' ? 'Source tag (here)' : 'Remote tag (there)'}
+            <input value={msg.type === 'write' ? msg.localTag : msg.remoteTag} onChange={(e) => changeMsg(msg.type === 'write' ? { localTag: e.target.value } : { remoteTag: e.target.value })} />
+          </label>
+          <label className="net-field">
+            {msg.type === 'write' ? 'Destination tag (there)' : 'Destination tag (here)'}
+            <input value={msg.type === 'write' ? msg.remoteTag : msg.localTag} onChange={(e) => changeMsg(msg.type === 'write' ? { remoteTag: e.target.value } : { localTag: e.target.value })} />
+          </label>
+          <h4>Path</h4>
+          <label className="net-field">
+            Their IP address
+            <input value={msg.targetIp} placeholder="e.g. 192.168.1.50" onChange={(e) => changeMsg({ targetIp: e.target.value })} />
+          </label>
+          <label className="net-field">
+            Their slot
+            <input value={msg.slot} placeholder="e.g. 0" onChange={(e) => changeMsg({ slot: e.target.value })} />
+          </label>
+          <p className="net-note">
+            Path as you’d type it: <code>2, {msg.targetIp || '?'}, 1, {msg.slot || '?'}</code> (out the Ethernet port 2, to that address, onto its backplane 1, to that slot).
+          </p>
+          <h4>What fires it</h4>
+          {(Object.keys(TRIGGERS) as MsgTrigger[]).map((t) => (
+            <label key={t} className="net-check">
+              <input type="radio" name="trigger" checked={msg.trigger === t} onChange={() => changeMsg({ trigger: t })} /> <b>{TRIGGERS[t].label}</b>
+              <div className="net-note">{TRIGGERS[t].help}</div>
+            </label>
+          ))}
+          {msgTarget && msgRemote && (
+            <p className="net-note">
+              Live: {msgTarget.name}’s {msgRemote.name} is <b>{liveValue(msgRemote, seconds)}</b>. Your {msg.localTag || 'tag'} is{' '}
+              <b>
+                {analysis.msg?.ok && msg.type === 'read'
+                  ? liveValue(msgRemote, msg.trigger === 'once' ? 0 : seconds)
+                  : '0 (not updated)'}
+              </b>
+              .
+            </p>
+          )}
+        </div>
+      )}
+
+      {play.panels.includes('produce') && (
+        <div className="net-panel">
+          <h3>Consumed tags {me && <span className="net-kind">in {me.name}</span>}</h3>
+          <p className="net-note">
+            A consumed tag receives another controller’s produced tag automatically, every RPI. No message, no rung. The producer must be in your I/O configuration
+            and the tag must be marked Produced over there.
+          </p>
+          {consumed.map((c) => {
+            const st = analysis.consumed[c.id]
+            const producer = project.io.find((e) => e.kind === 'controller' && e.name === c.producer)
+            const dev = producer && project.devices.find((d) => d.ip.trim() === producer.ip.trim())
+            const remote = findTag(dev, c.remoteTag)
+            return (
+              <div key={c.id} className="net-entry-edit">
+                <div className={`net-status ${st.ok ? 'ok' : 'bad'}`}>
+                  {st.ok ? `✓ Receiving every ${c.rpi} ms. Live value: ${remote ? liveValue(remote, seconds) : '?'}` : `⚠ ${st.problem}`}
+                </div>
+                <label className="net-field">
+                  Name
+                  <input value={c.name} onChange={(e) => changeConsumed(c.id, { name: e.target.value })} />
+                </label>
+                <label className="net-field">
+                  Data type
+                  <select value={c.type} onChange={(e) => changeConsumed(c.id, { type: e.target.value as CtrlTag['type'] })}>
+                    <option>BOOL</option>
+                    <option>DINT</option>
+                    <option>REAL</option>
+                  </select>
+                </label>
+                <label className="net-field">
+                  Producer
+                  <select value={c.producer} onChange={(e) => changeConsumed(c.id, { producer: e.target.value })}>
+                    <option value="">(pick a controller)</option>
+                    {project.io
+                      .filter((e) => e.kind === 'controller')
+                      .map((e) => (
+                        <option key={e.id} value={e.name}>
+                          {e.name || '(no name)'}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <label className="net-field">
+                  Remote tag
+                  <input value={c.remoteTag} onChange={(e) => changeConsumed(c.id, { remoteTag: e.target.value })} />
+                </label>
+                <label className="net-field">
+                  RPI (ms)
+                  <input type="number" min={2} max={750} value={c.rpi} onChange={(e) => changeConsumed(c.id, { rpi: Number(e.target.value) })} />
+                </label>
+                <button className="link" onClick={() => onProjectChange({ ...project, consumed: consumed.filter((x) => x.id !== c.id) })}>
+                  Delete this tag
+                </button>
+              </div>
+            )
+          })}
+          <div className="net-add">
+            <button onClick={() => onProjectChange({ ...project, consumed: [...consumed, { id: newId(), name: '', type: 'DINT', producer: '', remoteTag: '', rpi: 50 }] })}>
+              + Consumed tag
+            </button>
+          </div>
+        </div>
+      )}
       </div>
 
       {play.panels.includes('aliases') && (

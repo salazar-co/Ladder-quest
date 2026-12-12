@@ -1,4 +1,4 @@
-import { MODULE_NAMES, type DeviceStatus, type IoEntry, type IoStatus, type NetAnalysis, type NetDevice, type NetProject } from './types'
+import { MODULE_NAMES, type Consumed, type CtrlTag, type DeviceStatus, type IoEntry, type IoStatus, type MsgConfig, type NetAnalysis, type NetDevice, type NetProject } from './types'
 
 /** "192.168.1.20" → its four numbers, or null if it isn't a valid address. */
 export function parseIp(text: string): number[] | null {
@@ -154,7 +154,57 @@ export function analyze(p: NetProject): NetAnalysis {
     }
     devices[d.id] = status('green', true, `Connected to ${me.name}.`)
   }
-  return { devices, io }
+  const consumed: Record<string, IoStatus> = {}
+  for (const c of p.consumed ?? []) consumed[c.id] = consumedStatus(p, c, io)
+  return { devices, io, msg: p.msg ? msgStatus(p, p.msg) : undefined, consumed }
+}
+
+/** Tag names aren't case-sensitive in a controller. */
+export const findTag = (d: NetDevice | undefined, name: string): CtrlTag | undefined =>
+  d?.tags?.find((t) => t.name.toLowerCase() === name.trim().toLowerCase())
+
+const tagList = (d: NetDevice) => (d.tags ?? []).map((t) => t.name).join(', ')
+
+/** Would a message with this setup get through, and if not, why? */
+export function msgStatus(p: NetProject, m: MsgConfig): IoStatus {
+  const me = myController(p)
+  const fail = (problem: string): IoStatus => ({ ok: false, problem })
+  if (!m.type) return fail('Pick a message type: Read gets data from the other controller, Write sends data to it.')
+  if (!parseIp(m.targetIp)) return fail('The path needs the other controller’s IP address.')
+  if (!me || !me.plugged || addressProblem(me.ip, me.mask)) return fail('This controller isn’t on the network.')
+  const found = answering(p, m.targetIp).filter((d) => d !== me)
+  if (found.length > 1) return fail(`Two devices answer at ${m.targetIp}. Fix the duplicate address first.`)
+  const target = found[0]
+  if (!target || !sameNetwork(target, me)) return fail(`Connection timed out: nothing answers at ${m.targetIp}.`)
+  if (target.kind !== 'controller') return fail(`The device at ${m.targetIp} is ${KIND_NOUN[target.kind]}. Only a controller has tags to read or write.`)
+  if (!/^\d+$/.test(m.slot.trim())) return fail('The path needs the slot the other controller sits in. That’s the last number of the path.')
+  const slot = target.slot ?? 0
+  if (Number(m.slot) !== slot) return fail(`Path error: there’s no controller in slot ${m.slot} of that rack. ${target.name} sits in slot ${slot}.`)
+  if (!m.remoteTag.trim()) return fail(`Which tag in ${target.name}? Fill in the remote tag.`)
+  const remote = findTag(target, m.remoteTag)
+  if (!remote) return fail(`${target.name} has no tag called “${m.remoteTag}”. Its tags are: ${tagList(target)}.`)
+  const local = findTag(me, m.localTag)
+  if (!local) return fail(`This controller has no tag called “${m.localTag}”. Its tags are: ${tagList(me)}.`)
+  if (remote.type !== local.type) return fail(`Type mismatch: ${remote.name} is a ${remote.type} but ${local.name} is a ${local.type}. Both ends must be the same type.`)
+  if (!m.trigger) return fail('Choose what fires the message.')
+  return { ok: true }
+}
+
+/** Does a consumed tag get its data from the producer? */
+export function consumedStatus(p: NetProject, c: Consumed, io: Record<string, IoStatus>): IoStatus {
+  const fail = (problem: string): IoStatus => ({ ok: false, problem })
+  if (!/^[A-Za-z_]\w*$/.test(c.name)) return fail('Give the consumed tag a valid name (letters, numbers and _).')
+  const entry = p.io.find((e) => e.kind === 'controller' && e.name === c.producer)
+  if (!entry) return fail('Pick the producing controller. It must be in the I/O configuration first.')
+  if (!io[entry.id]?.ok) return fail(`The connection to ${entry.name} isn’t working: ${io[entry.id]?.problem}`)
+  const producer = answering(p, entry.ip)[0]
+  const remote = findTag(producer, c.remoteTag)
+  if (!c.remoteTag.trim()) return fail(`Which tag does ${entry.name} produce? Fill in the remote tag.`)
+  if (!remote) return fail(`${producer.name} has no tag called “${c.remoteTag}”. Its tags are: ${tagList(producer)}.`)
+  if (!remote.produced) return fail(`${remote.name} isn’t set as a produced tag in ${producer.name}, so nothing is sent. Tick Produced on it.`)
+  if (remote.type !== c.type) return fail(`Size mismatch: ${remote.name} is a ${remote.type} but your consumed tag is a ${c.type}. The connection is refused.`)
+  if (!(c.rpi >= 2 && c.rpi <= 750)) return fail('The RPI must be between 2 and 750 ms.')
+  return { ok: true }
 }
 
 /** Address of one I/O point, e.g. Conveyor_IO:1:I.Data.3 */

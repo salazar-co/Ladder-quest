@@ -6,7 +6,7 @@ import type { Device, IoTag, Plant } from './io'
 import { stMotor, stOven, stTower, stTraffic, type StPlay } from './levelsAdvanced'
 import { hmiAlarms, hmiConveyor, hmiDiagnose, hmiScreens, hmiTank } from './levelsHmi'
 import { analogTank, batchScale, fixMixer, pumpAlarms, trafficLight } from './levelsIntermediate'
-import { driveControl, driveFaults, netAddresses, netRemoteIo } from './levelsNetwork'
+import { driveControl, driveFaults, netAddresses, netDiagnose, netMessage, netProduced, netRemoteIo } from './levelsNetwork'
 import { level4, level5, level6 } from './levelsTimers'
 
 export type Track = 'beginner' | 'intermediate' | 'hmi' | 'advanced' | 'network'
@@ -435,6 +435,30 @@ export const LEVELS: LevelInfo[] = [
     goal: 'Show a drive fault and its code on the panel, and reset it safely.',
     teaches: ['Fault status and fault codes', 'Clearing faults', 'No restart after a fault'],
     play: driveFaults,
+  },
+  {
+    track: 'network',
+    number: 25,
+    machine: 'Ask the palletizer',
+    goal: 'Read a count from another controller with a message.',
+    teaches: ['MSG read vs write', 'Message paths', 'Triggering a message with a timer'],
+    net: netMessage,
+  },
+  {
+    track: 'network',
+    number: 26,
+    machine: 'Share the line speed',
+    goal: 'Send a tag between controllers on a schedule with produced and consumed tags.',
+    teaches: ['Produced and consumed tags', 'Matching data types', 'When to use them instead of a message'],
+    net: netProduced,
+  },
+  {
+    track: 'network',
+    number: 27,
+    machine: 'Network down!',
+    goal: 'Read the status lights and fix three network faults on a dead line.',
+    teaches: ['Troubleshooting from status lights', 'Link vs address vs configuration faults'],
+    net: netDiagnose,
   },
 ]
 

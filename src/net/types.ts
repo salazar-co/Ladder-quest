@@ -20,6 +20,40 @@ export interface CtrlTag {
   name: string
   type: 'BOOL' | 'DINT' | 'REAL'
   description?: string
+  /** Sent out on the network on a schedule for other controllers to consume. */
+  produced?: boolean
+}
+
+export type MsgTrigger = 'once' | 'scan' | 'timer'
+
+export const TRIGGERS: Record<MsgTrigger, { label: string; help: string }> = {
+  once: { label: 'Rung always true', help: 'The message fires when the rung goes true, then never again, because the rung never goes false.' },
+  scan: { label: 'Re-fire as soon as it’s done', help: 'The rung uses the message’s own .DN bit to fire it again straight away, every few scans.' },
+  timer: { label: 'A 1 second timer re-fires it', help: 'A timer’s .DN bit fires the message once a second, and the timer restarts.' },
+}
+
+/** A message (MSG) instruction's setup: asks another controller for data, or sends it data. */
+export interface MsgConfig {
+  type: 'read' | 'write' | ''
+  /** Tag in the other controller. */
+  remoteTag: string
+  /** Tag in this controller. */
+  localTag: string
+  /** Path: the other controller's IP address, then its slot in its rack. */
+  targetIp: string
+  slot: string
+  trigger: MsgTrigger | ''
+}
+
+/** A consumed tag: receives another controller's produced tag every RPI. */
+export interface Consumed {
+  id: string
+  name: string
+  type: CtrlTag['type']
+  /** Name of the producing controller in the I/O configuration. */
+  producer: string
+  remoteTag: string
+  rpi: number
 }
 
 /** A real device plugged into (or unplugged from) the network switch. */
@@ -40,6 +74,8 @@ export interface NetDevice {
   wiring?: Record<number, string[]>
   /** Controllers: tags other devices can read. */
   tags?: CtrlTag[]
+  /** Controllers: the slot it sits in, in its own rack (default 0). */
+  slot?: number
 }
 
 /** One entry in the player's controller I/O configuration (the I/O tree). */
@@ -67,6 +103,8 @@ export interface NetProject {
   devices: NetDevice[]
   io: IoEntry[]
   aliases: Alias[]
+  msg?: MsgConfig
+  consumed?: Consumed[]
 }
 
 export type Led = 'off' | 'green' | 'flash-green' | 'red' | 'flash-red'
@@ -89,10 +127,12 @@ export interface IoStatus {
 export interface NetAnalysis {
   devices: Record<string, DeviceStatus>
   io: Record<string, IoStatus>
+  msg?: IoStatus
+  consumed: Record<string, IoStatus>
 }
 
 /** Panels a level shows under the network. */
-export type NetPanel = 'io' | 'aliases'
+export type NetPanel = 'io' | 'aliases' | 'msg' | 'produce'
 
 export interface NetCheck {
   name: string
