@@ -1,6 +1,8 @@
 import { rung, type Program, type TagValues } from '../engine'
 import type { LevelTest } from './checker'
+import type { HmiPlay } from '../hmi/types'
 import type { Device, IoTag, Plant } from './io'
+import { hmiAlarms, hmiConveyor, hmiDiagnose, hmiScreens, hmiTank } from './levelsHmi'
 import { analogTank, batchScale, fixMixer, pumpAlarms, trafficLight } from './levelsIntermediate'
 import { level4, level5, level6 } from './levelsTimers'
 
@@ -14,9 +16,13 @@ export interface LevelInfo {
   goal: string
   /** Friendly names first, with the real instruction mnemonics in brackets */
   teaches: string[]
-  /** Everything needed to play the level. Missing means "coming soon". */
+  /** Everything needed to play a ladder level. Missing means "coming soon". */
   play?: LevelPlay
+  /** HMI levels: the program is written and the player builds screens. */
+  hmi?: HmiPlay
 }
+
+export const isPlayable = (level: LevelInfo): boolean => Boolean(level.play || level.hmi)
 
 export interface LevelPlay {
   /** A short story: what the machine is and what "working" means. */
@@ -318,6 +324,46 @@ export const LEVELS: LevelInfo[] = [
     goal: 'Find and fix three bugs in someone else’s program.',
     teaches: ['Troubleshooting', 'Reading power flow', 'Safety interlocks'],
     play: fixMixer,
+  },
+  {
+    track: 'hmi',
+    number: 12,
+    machine: 'First operator screen',
+    goal: 'Build a touch screen to start, stop and watch a conveyor.',
+    teaches: ['Tying screen objects to tags', 'Push buttons and indicators', 'Why an HMI stop isn’t an E-stop'],
+    hmi: hmiConveyor,
+  },
+  {
+    track: 'hmi',
+    number: 13,
+    machine: 'Tank overview',
+    goal: 'Show a tank level as a number and a bar, and let operators set it safely.',
+    teaches: ['Toggle vs push button', 'Number displays and bar graphs', 'Entry limits'],
+    hmi: hmiTank,
+  },
+  {
+    track: 'hmi',
+    number: 14,
+    machine: 'Alarms and trends',
+    goal: 'Give the pump station alarm banners, Ack and Reset, and a pressure trend.',
+    teaches: ['Alarm messages', 'Acknowledge and reset from the HMI', 'Trends'],
+    hmi: hmiAlarms,
+  },
+  {
+    track: 'hmi',
+    number: 15,
+    machine: 'Screens and security',
+    goal: 'Split the tank HMI into Main and Setup, and lock the setpoint to Maintenance.',
+    teaches: ['Screen navigation', 'User security levels'],
+    hmi: hmiScreens,
+  },
+  {
+    track: 'hmi',
+    number: 16,
+    machine: 'Diagnose the screen',
+    goal: 'Fix three operator complaints caused by a badly built HMI.',
+    teaches: ['HMI troubleshooting', 'Command vs feedback', 'Raw vs scaled values'],
+    hmi: hmiDiagnose,
   },
 ]
 

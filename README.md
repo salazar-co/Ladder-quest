@@ -46,6 +46,11 @@ compares (EQU, NEQ, GRT, GEQ, LES, LEQ, LIM) and SCP scaling, with a batch scale
 analog water tower, a traffic light sequence, pump station alarms (latch, acknowledge,
 reset) and a troubleshooting level where you fix someone else's buggy program.
 
+The HMI track has five levels where the controller program is already written and you build
+the operator screen: push buttons, toggles, indicators, number displays and entries with
+limits, bar graphs, trends, alarm banners, screen navigation and Maintenance-only security.
+The last level is fixing a badly built screen from operator complaints.
+
 Play it at https://salazar-co.github.io/Ladder-quest/.
 
 Built for beginners first: instructions show friendly names ("Is it on?") with the real
