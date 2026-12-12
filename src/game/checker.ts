@@ -49,14 +49,22 @@ export function checkProgram(program: Program, tags: IoTag[], tests: LevelTest[]
   const problems = validate(program, tags).map((p) => p.message)
   if (problems.length > 0) return { passed: false, problems, results: [] }
 
-  const results = tests.map((test) => runTest(program, tags, test, opts))
+  const ints = integerTags(tags)
+  return checkRunner((values, inputs) => scan(program, values, inputs, SCAN_TIME_MS, ints).tags, tags, tests, opts)
+}
+
+/** One controller scan: old tag values + input image in, new tag values out. */
+export type ScanRunner = (values: TagValues, inputs: TagValues) => TagValues
+
+/** Runs level tests against any kind of program (ladder, structured text). */
+export function checkRunner(run: ScanRunner, tags: IoTag[], tests: LevelTest[], opts: CheckOptions = {}): CheckResult {
+  const results = tests.map((test) => runTest(run, tags, test, opts))
   return { passed: results.every((r) => r.passed), problems: [], results }
 }
 
-function runTest(program: Program, tags: IoTag[], test: LevelTest, { plant, initial }: CheckOptions): TestResult {
+function runTest(run: ScanRunner, tags: IoTag[], test: LevelTest, { plant, initial }: CheckOptions): TestResult {
   // Every test starts from power-up: all tags off, no buttons held.
   let values: TagValues = { ...initial }
-  const ints = integerTags(tags)
   const held = new Set<string>()
   let switches: TagValues = {}
   let machine = plant?.initial ?? {}
@@ -69,7 +77,7 @@ function runTest(program: Program, tags: IoTag[], test: LevelTest, { plant, init
     const controls: ControlState = { held, switches }
     for (let i = 0; i < (step.scans ?? 3); i++) {
       const inputs = { ...inputsFrom(tags, controls), ...(plant?.sensors(machine) ?? {}) }
-      values = scan(program, values, inputs, SCAN_TIME_MS, ints).tags
+      values = run(values, inputs)
       if (plant) machine = plant.step(machine, values, SCAN_TIME_MS)
     }
 
