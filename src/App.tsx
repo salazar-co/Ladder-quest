@@ -3,7 +3,8 @@ import { Bench } from './editor/Bench'
 import { Learn } from './game/Learn'
 import { LevelPage } from './game/LevelPage'
 import { loadProgress } from './game/progress'
-import { LEVELS, TRACKS, levelTitle } from './game/levels'
+import { HmiLevelPage } from './game/HmiLevelPage'
+import { LEVELS, TRACKS, isPlayable, levelTitle } from './game/levels'
 import './App.css'
 import './editor/editor.css'
 import './game/game.css'
@@ -31,6 +32,8 @@ function App() {
   let page
   if (level?.play) {
     page = <LevelPage key={level.number} level={level} next={LEVELS[levelIndex + 1]} />
+  } else if (level?.hmi) {
+    page = <HmiLevelPage key={level.number} level={level} next={LEVELS[levelIndex + 1]} />
   } else if (route === 'learn') {
     page = <Learn />
   } else if (route === 'bench') {
@@ -67,7 +70,7 @@ function App() {
 
 function Home() {
   const { completed } = loadProgress()
-  const nextLevel = LEVELS.find((l) => l.play && !completed.includes(l.number))
+  const nextLevel = LEVELS.find((l) => isPlayable(l) && !completed.includes(l.number))
   return (
     <>
       <section className="hero">
@@ -78,7 +81,7 @@ function Home() {
         <div className="hero-actions">
           {nextLevel ? (
             <a className="button primary" href={`#/level/${nextLevel.number}`}>
-              {completed.length === 0 ? 'Start level 1' : `Continue: level ${nextLevel.number}`}
+              {completed.length === 0 ? 'Start level 1' : `Continue: ${levelTitle(nextLevel)}`}
             </a>
           ) : (
             <span className="all-done">You’ve finished every level. Nice work!</span>
@@ -94,9 +97,9 @@ function Home() {
 
       {TRACKS.map((track) => {
         const levels = LEVELS.filter((l) => l.track === track.id)
-        const playable = levels.filter((l) => l.play)
+        const playable = levels.filter(isPlayable)
         const done = playable.filter((l) => completed.includes(l.number)).length
-        const prereq = track.needs ? LEVELS.filter((l) => l.track === track.needs && l.play) : []
+        const prereq = track.needs ? LEVELS.filter((l) => l.track === track.needs && isPlayable(l)) : []
         const locked = prereq.some((l) => !completed.includes(l.number))
         const needsName = TRACKS.find((t) => t.id === track.needs)?.name
         return (
@@ -124,7 +127,7 @@ function Home() {
                         {completed.includes(level.number) ? '✓' : levelTitle(level).split(' ').at(-1)}
                       </span>
                       <span className="level-machine">{level.machine}</span>
-                      {level.play ? (
+                      {isPlayable(level) ? (
                         <a className="level-play" href={`#/level/${level.number}`}>
                           {completed.includes(level.number) ? 'Play again →' : 'Play →'}
                         </a>
