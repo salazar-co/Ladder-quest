@@ -36,8 +36,9 @@ your rungs in real time. If the boxes fall off the end of the belt, you debug an
 
 ## Status
 
-Milestone 1 (project skeleton) is in place: the app shows the planned levels, and
-nothing is playable yet. Next up is the scan engine.
+Milestones 1 and 2 are done: the app shows the planned levels, and the scan engine in
+`src/engine/` can run ladder programs (XIC, XIO, OTE, OTL, OTU and branches) with a
+power-flow trace. Nothing is playable yet; next up is the ladder editor.
 
 Built for beginners first: instructions show friendly names ("Is it on?") with the real
 mnemonics (XIC) alongside, and early levels are guided.
