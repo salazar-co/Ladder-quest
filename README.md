@@ -42,8 +42,9 @@ OTL, OTU, branches, TON, TOF, CTU and RES. Progress and programs are saved in th
 browser, and there's a getting-started guide and a free-play practice bench.
 
 The Intermediate track has started: DINT and REAL tags, MOV, ADD, SUB, MUL, DIV, the
-compares (EQU, NEQ, GRT, GEQ, LES, LEQ, LIM) and SCP scaling, with a batch scale and an
-analog water tower level.
+compares (EQU, NEQ, GRT, GEQ, LES, LEQ, LIM) and SCP scaling, with a batch scale, an
+analog water tower, a traffic light sequence, pump station alarms (latch, acknowledge,
+reset) and a troubleshooting level where you fix someone else's buggy program.
 
 Play it at https://salazar-co.github.io/Ladder-quest/.
 

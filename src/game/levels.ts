@@ -1,7 +1,7 @@
 import { rung, type Program, type TagValues } from '../engine'
 import type { LevelTest } from './checker'
 import type { Device, IoTag, Plant } from './io'
-import { analogTank, batchScale } from './levelsIntermediate'
+import { analogTank, batchScale, fixMixer, pumpAlarms, trafficLight } from './levelsIntermediate'
 import { level4, level5, level6 } from './levelsTimers'
 
 export type Track = 'beginner' | 'intermediate' | 'hmi' | 'advanced'
@@ -294,6 +294,30 @@ export const LEVELS: LevelInfo[] = [
     goal: 'Scale a 4-20 mA level sensor and keep the tower between 20% and 80%.',
     teaches: ['Scale (SCP)', 'Multiply (MUL)', 'Deadband control', 'Analog alarms'],
     play: analogTank,
+  },
+  {
+    track: 'intermediate',
+    number: 9,
+    machine: 'Traffic light',
+    goal: 'Run a four-step traffic light cycle with a step number.',
+    teaches: ['Step sequences with a DINT', 'Equal (EQU)', 'Timers per step'],
+    play: trafficLight,
+  },
+  {
+    track: 'intermediate',
+    number: 10,
+    machine: 'Pump station alarms',
+    goal: 'Latch alarms, sound a horn, acknowledge and reset safely.',
+    teaches: ['Alarm latching', 'Acknowledge and reset', 'Interlocks'],
+    play: pumpAlarms,
+  },
+  {
+    track: 'intermediate',
+    number: 11,
+    machine: 'Fix the mixer',
+    goal: 'Find and fix three bugs in someone else’s program.',
+    teaches: ['Troubleshooting', 'Reading power flow', 'Safety interlocks'],
+    play: fixMixer,
   },
 ]
 
