@@ -1,23 +1,35 @@
 import type { ReactNode } from 'react'
-import { FRIENDLY_NAMES, OUTPUT_OPS, type BitOp, type Element, type Instruction, type Program, type TagValues } from '../engine'
+import {
+  FRIENDLY_NAMES,
+  OUTPUT_OPS,
+  PRESET_OPS,
+  bit,
+  type Element,
+  type Instruction,
+  type Op,
+  type Program,
+  type TagValues,
+} from '../engine'
 import type { PowerTrace } from '../engine'
-import type { BenchTag } from './bench'
+import type { IoTag } from '../game/io'
 import { SYMBOLS } from './symbols'
+import { tagChoices } from './tagChoices'
 import { sameElement, traceKey, type ElementAddr, type SeriesAddr } from './model'
 
 export interface LadderProps {
   program: Program
-  tags: BenchTag[]
+  tags: IoTag[]
   values: TagValues
   /** Power trace from the last scan; null when the program isn't running. */
   trace: PowerTrace | null
   /** Instruction waiting to be placed, if any. Shows the drop spots. */
-  placing: BitOp | null
+  placing: Op | null
   selected: ElementAddr | null
   problemRungs: Set<number>
   onPlace: (addr: SeriesAddr, index: number) => void
   onSelect: (addr: ElementAddr | null) => void
   onSetTag: (addr: ElementAddr, tag: string) => void
+  onSetPreset: (addr: ElementAddr, preset: number | undefined) => void
   onRemoveRung: (rung: number) => void
   onRemovePath: (branch: ElementAddr, path: number) => void
 }
@@ -103,19 +115,23 @@ function Slot(props: SeriesProps & { index: number; power: boolean | null; end?:
   )
 }
 
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`
+
 function InstructionView(props: LadderProps & { addr: ElementAddr; instruction: Instruction; powerIn: boolean | null }) {
   const { instruction: ins, addr, values, trace } = props
   const isOutput = OUTPUT_OPS.has(ins.op)
-  const value = values[ins.tag] ?? false
+  const value = bit(values, ins.tag)
   // Highlight like a real editor: contacts when their condition is true,
   // outputs when the rung delivers power to them.
   const lit = trace ? (isOutput ? props.powerIn === true : ins.op === 'XIC' ? value : !value) : false
-  const choices = props.tags.filter((t) => !isOutput || t.io !== 'input')
+  const choices = tagChoices(ins.op, props.tags)
   const selected = sameElement(props.selected, addr)
+  const isTimer = ins.op === 'TON' || ins.op === 'TOF'
+  const acc = Number(values[`${ins.tag}.ACC`] ?? 0)
 
   return (
     <div
-      className={`instr${lit ? ' lit' : ''}${selected ? ' selected' : ''}${ins.tag ? '' : ' missing-tag'}`}
+      className={`instr${lit ? ' lit' : ''}${selected ? ' selected' : ''}${ins.tag ? '' : ' missing-tag'}${PRESET_OPS.has(ins.op) ? ' block' : ''}`}
       onClick={(e) => {
         e.stopPropagation()
         props.onSelect(addr)
@@ -129,15 +145,42 @@ function InstructionView(props: LadderProps & { addr: ElementAddr; instruction: 
         onChange={(e) => props.onSetTag(addr, e.target.value)}
       >
         <option value="">Pick a tag…</option>
-        {choices.map((t) => (
-          <option key={t.name} value={t.name}>
-            {t.name}
+        {choices.map((name) => (
+          <option key={name} value={name}>
+            {name}
           </option>
         ))}
       </select>
       <div className="symbol">{SYMBOLS[ins.op]}</div>
       <div className="friendly">{FRIENDLY_NAMES[ins.op]}</div>
       <div className="mnemonic">{ins.op}</div>
+      {PRESET_OPS.has(ins.op) && (
+        <label className={`preset${ins.preset ? '' : ' missing'}`} onClick={(e) => e.stopPropagation()}>
+          {isTimer ? 'Time' : 'Count to'}
+          <input
+            type="number"
+            min={isTimer ? 0.1 : 1}
+            step={isTimer ? 0.1 : 1}
+            value={ins.preset ? (isTimer ? ins.preset / 1000 : ins.preset) : ''}
+            placeholder={isTimer ? 'sec' : '#'}
+            aria-label={isTimer ? 'Preset in seconds' : 'Preset count'}
+            onChange={(e) => {
+              const n = Number(e.target.value)
+              props.onSetPreset(addr, e.target.value === '' || !(n > 0) ? undefined : isTimer ? Math.round(n * 1000) : Math.round(n))
+            }}
+          />
+          {isTimer && 's'}
+        </label>
+      )}
+      {PRESET_OPS.has(ins.op) && ins.tag && ins.preset ? (
+        <div className="acc" aria-label="Accumulated value">
+          <div className="acc-bar">
+            <div style={{ width: `${Math.min(100, (acc / ins.preset) * 100)}%` }} />
+          </div>
+          {isTimer ? `${seconds(acc)} / ${seconds(ins.preset)}` : `${acc} / ${ins.preset}`}
+          {bit(values, `${ins.tag}.DN`) && <span className="dn">DN</span>}
+        </div>
+      ) : null}
     </div>
   )
 }

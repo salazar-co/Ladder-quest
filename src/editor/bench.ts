@@ -1,17 +1,8 @@
-import { OTE, XIC, branch, rung, type Program, type TagDefinition, type TagValues } from '../engine'
-
-export type IoKind = 'input' | 'output' | 'internal'
-
-export interface BenchTag extends TagDefinition {
-  io: IoKind
-  /** Input only: a push button (on while held) rather than a switch. */
-  momentary?: boolean
-  /** Input only: the contact is closed (ON) when the button is NOT pressed. */
-  normallyClosed?: boolean
-}
+import { OTE, XIC, branch, rung, type Program } from '../engine'
+import type { Device, IoTag } from '../game/io'
 
 /** The practice bench: a panel of buttons, switches and lights to wire up. */
-export const BENCH_TAGS: BenchTag[] = [
+export const BENCH_TAGS: IoTag[] = [
   { name: 'Start_PB', type: 'BOOL', io: 'input', momentary: true, description: 'Start push button (normally open)' },
   {
     name: 'Stop_PB',
@@ -28,22 +19,16 @@ export const BENCH_TAGS: BenchTag[] = [
   { name: 'Memory_Bit', type: 'BOOL', io: 'internal', description: 'Internal bit for your own use' },
 ]
 
+export const BENCH_DEVICES: Device[] = [
+  { tag: 'Start_PB', kind: 'pushbutton', label: 'Start' },
+  { tag: 'Stop_PB', kind: 'stopbutton', label: 'Stop' },
+  { tag: 'Selector_Sw', kind: 'switch', label: 'Selector' },
+  { tag: 'Green_Light', kind: 'lamp', label: 'Green', color: 'green' },
+  { tag: 'Red_Light', kind: 'lamp', label: 'Red', color: 'red' },
+  { tag: 'Motor', kind: 'motor', label: 'Motor' },
+]
+
 /** Starting program: a motor start/stop seal-in, ready to run. */
 export const BENCH_PROGRAM: Program = {
   rungs: [rung(branch([XIC('Start_PB')], [XIC('Motor')]), XIC('Stop_PB'), OTE('Motor'))],
-}
-
-/** Input image from the state of the bench's controls. */
-export function benchInputs(held: ReadonlySet<string>, switches: TagValues): TagValues {
-  const inputs: TagValues = {}
-  for (const tag of BENCH_TAGS) {
-    if (tag.io !== 'input') continue
-    if (tag.momentary) {
-      const pressed = held.has(tag.name)
-      inputs[tag.name] = tag.normallyClosed ? !pressed : pressed
-    } else {
-      inputs[tag.name] = switches[tag.name] ?? false
-    }
-  }
-  return inputs
 }

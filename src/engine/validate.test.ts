@@ -44,3 +44,35 @@ describe('validate', () => {
     expect(problems[1].message).toContain('empty branch path')
   })
 })
+
+describe('validate: timers and counters', () => {
+  const tt: TagDefinition[] = [
+    { name: 'Go', type: 'BOOL' },
+    { name: 'Out', type: 'BOOL' },
+    { name: 'T', type: 'TIMER' },
+    { name: 'C', type: 'COUNTER' },
+  ]
+  const one = (p: Program) => validate(p, tt).map((x) => x.message)
+
+  it('accepts timers, counters and their status bits', () => {
+    const p: Program = {
+      rungs: [
+        rung(XIC('Go'), { kind: 'instruction', op: 'TON', tag: 'T', preset: 1000 }),
+        rung(XIC('T.DN'), { kind: 'instruction', op: 'CTU', tag: 'C', preset: 3 }),
+        rung(XIC('C.DN'), { kind: 'instruction', op: 'RES', tag: 'T' }),
+      ],
+    }
+    expect(one(p)).toEqual([])
+  })
+
+  it('flags a timer without a preset', () => {
+    expect(one({ rungs: [rung(XIC('Go'), { kind: 'instruction', op: 'TON', tag: 'T' })] })[0]).toContain('needs a preset')
+  })
+
+  it('flags the wrong kind of tag', () => {
+    expect(one({ rungs: [rung(XIC('Go'), { kind: 'instruction', op: 'TON', tag: 'Out', preset: 5 })] })[0]).toContain('needs a TIMER tag')
+    expect(one({ rungs: [rung(XIC('T'), OTE('Out'))] })[0]).toContain('Pick one of its bits')
+    expect(one({ rungs: [rung(XIC('Go'), OTE('T'))] })[0]).toContain('BOOL')
+    expect(one({ rungs: [rung(XIC('Go.DN'), OTE('Out'))] })[0]).toContain("isn't a bit")
+  })
+})

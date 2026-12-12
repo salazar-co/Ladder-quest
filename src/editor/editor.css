@@ -287,16 +287,27 @@
 
 .controls {
   display: grid;
-  grid-template-columns: 1fr 2fr;
+  grid-template-columns: 1fr 1fr;
   gap: 12px;
   margin-top: 12px;
 }
 
 .run {
-  grid-column: 1 / -1;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+  margin-top: 12px;
+}
+
+.run-spacer {
+  flex: 1;
+}
+
+.panel-note {
+  color: #9ca3af;
+  font-size: 0.85rem;
+  margin: 8px 0 0;
 }
 
 .status {
@@ -318,35 +329,6 @@
 .panel h3 {
   margin: 0 0 8px;
   font-size: 0.95rem;
-}
-
-.pb {
-  display: grid;
-  width: 100%;
-  margin-bottom: 8px;
-  text-align: left;
-  user-select: none;
-  touch-action: none;
-}
-
-.pb small {
-  color: #9ca3af;
-}
-
-.pb.held {
-  background: #14532d !important;
-  border-color: var(--power) !important;
-}
-
-.pb.stop.held {
-  background: #7f1d1d !important;
-  border-color: #f87171 !important;
-}
-
-.switch {
-  display: flex;
-  gap: 8px;
-  align-items: center;
 }
 
 .tags {
@@ -385,13 +367,65 @@
   box-shadow: 0 0 8px var(--power);
 }
 
-.lamp.red.on {
-  background: #ef4444;
-  box-shadow: 0 0 8px #ef4444;
-}
-
 @media (max-width: 720px) {
   .controls {
     grid-template-columns: 1fr;
   }
+}
+
+/* Timers and counters */
+.instr.block {
+  border-color: var(--line);
+  background: #111827;
+  min-width: 132px;
+}
+
+.preset {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  color: #9ca3af;
+}
+
+.preset input {
+  width: 56px;
+  font: inherit;
+  background: #0b1220;
+  color: #e5e7eb;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+
+.preset.missing input {
+  border-color: #f87171;
+}
+
+.acc {
+  font-size: 0.75rem;
+  color: #d1d5db;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 100%;
+}
+
+.acc-bar {
+  width: 100%;
+  height: 4px;
+  background: #374151;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.acc-bar > div {
+  height: 100%;
+  background: var(--power);
+}
+
+.dn {
+  color: var(--power);
+  font-weight: 700;
+  margin-left: 4px;
 }

@@ -73,3 +73,20 @@ describe('editor model', () => {
     expect(traceKey({ rung: 0, steps: [{ el: 1, path: 0 }], index: 3 })).toBe('0.1.b0.3')
   })
 })
+
+describe('tag choices', async () => {
+  const { tagChoices } = await import('./tagChoices')
+  const tags = [
+    { name: 'In', type: 'BOOL' as const, io: 'input' as const },
+    { name: 'Out', type: 'BOOL' as const, io: 'output' as const },
+    { name: 'T', type: 'TIMER' as const, io: 'internal' as const },
+    { name: 'C', type: 'COUNTER' as const, io: 'internal' as const },
+  ]
+  it('offers bits and status bits to contacts, and only the right types to outputs', () => {
+    expect(tagChoices('XIC', tags)).toEqual(['In', 'Out', 'T.DN', 'T.TT', 'T.EN', 'C.DN', 'C.CU'])
+    expect(tagChoices('OTE', tags)).toEqual(['Out'])
+    expect(tagChoices('TON', tags)).toEqual(['T'])
+    expect(tagChoices('CTU', tags)).toEqual(['C'])
+    expect(tagChoices('RES', tags)).toEqual(['T', 'C'])
+  })
+})
