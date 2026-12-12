@@ -19,11 +19,11 @@ describe('LEVELS', () => {
     const play = level.play!
     describe(`level ${level.number}: ${level.machine}`, () => {
       it('passes with its own solution', () => {
-        expect(checkProgram(play.solution, play.tags, play.tests, play.plant)).toMatchObject({ passed: true, problems: [] })
+        expect(checkProgram(play.solution, play.tags, play.tests, { plant: play.plant, initial: play.initial })).toMatchObject({ passed: true, problems: [] })
       })
 
-      it('fails with the empty starting program', () => {
-        expect(checkProgram(play.start, play.tags, play.tests, play.plant).passed).toBe(false)
+      it('fails with its starting program', () => {
+        expect(checkProgram(play.start, play.tags, play.tests, { plant: play.plant, initial: play.initial }).passed).toBe(false)
       })
 
       it('only uses its own tags on devices', () => {

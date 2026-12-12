@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import {
   FRIENDLY_NAMES,
+  OPERANDS,
   OUTPUT_OPS,
   PRESET_OPS,
   bit,
@@ -13,7 +14,7 @@ import {
 import type { PowerTrace } from '../engine'
 import type { IoTag } from '../game/io'
 import { SYMBOLS } from './symbols'
-import { tagChoices } from './tagChoices'
+import { numericChoices, tagChoices } from './tagChoices'
 import { sameElement, traceKey, type ElementAddr, type SeriesAddr } from './model'
 
 export interface LadderProps {
@@ -30,6 +31,7 @@ export interface LadderProps {
   onSelect: (addr: ElementAddr | null) => void
   onSetTag: (addr: ElementAddr, tag: string) => void
   onSetPreset: (addr: ElementAddr, preset: number | undefined) => void
+  onSetOperand: (addr: ElementAddr, index: number, value: string) => void
   onRemoveRung: (rung: number) => void
   onRemovePath: (branch: ElementAddr, path: number) => void
 }
@@ -118,6 +120,7 @@ function Slot(props: SeriesProps & { index: number; power: boolean | null; end?:
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`
 
 function InstructionView(props: LadderProps & { addr: ElementAddr; instruction: Instruction; powerIn: boolean | null }) {
+  if (OPERANDS[props.instruction.op]) return <NumericView {...props} />
   const { instruction: ins, addr, values, trace } = props
   const isOutput = OUTPUT_OPS.has(ins.op)
   const value = bit(values, ins.tag)
@@ -181,6 +184,62 @@ function InstructionView(props: LadderProps & { addr: ElementAddr; instruction: 
           {bit(values, `${ins.tag}.DN`) && <span className="dn">DN</span>}
         </div>
       ) : null}
+    </div>
+  )
+}
+
+const showNumber = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(2))
+
+/** Box instructions with operands: math, move, compares and scaling. */
+function NumericView(props: LadderProps & { addr: ElementAddr; instruction: Instruction; powerIn: boolean | null }) {
+  const { instruction: ins, addr, values, trace } = props
+  const specs = OPERANDS[ins.op]!
+  const isOutput = OUTPUT_OPS.has(ins.op)
+  const selected = sameElement(props.selected, addr)
+  const powerOut = trace ? (trace[traceKey(addr)] ?? false) : false
+  const lit = trace ? (isOutput ? props.powerIn === true : powerOut) : false
+  const listId = (dest: boolean) => `numeric-${dest ? 'dest' : 'src'}`
+
+  return (
+    <div
+      className={`instr block numeric${lit ? ' lit' : ''}${selected ? ' selected' : ''}`}
+      onClick={(e) => {
+        e.stopPropagation()
+        props.onSelect(addr)
+      }}
+    >
+      <div className="symbol">{SYMBOLS[ins.op]}</div>
+      <div className="friendly">{FRIENDLY_NAMES[ins.op]}</div>
+      <div className="mnemonic">{ins.op}</div>
+      <datalist id={listId(false)}>
+        {numericChoices(props.tags, false).map((n) => (
+          <option key={n} value={n} />
+        ))}
+      </datalist>
+      <datalist id={listId(true)}>
+        {numericChoices(props.tags, true).map((n) => (
+          <option key={n} value={n} />
+        ))}
+      </datalist>
+      <div className="operands">
+        {specs.map((spec, i) => {
+          const value = ins.operands?.[i] ?? ''
+          const live = value && !/^-?[\d.]+$/.test(value.trim()) && trace ? values[value] : undefined
+          return (
+            <label key={i} className={`operand${value.trim() ? '' : ' missing'}`} onClick={(e) => e.stopPropagation()}>
+              <span className="operand-label">{spec.label}</span>
+              <input
+                list={listId(!!spec.dest)}
+                value={value}
+                placeholder={spec.dest ? 'tag' : 'tag or #'}
+                aria-label={`${ins.op} ${spec.label}`}
+                onChange={(e) => props.onSetOperand(addr, i, e.target.value)}
+              />
+              {live !== undefined && <span className="operand-live">{showNumber(Number(live))}</span>}
+            </label>
+          )
+        })}
+      </div>
     </div>
   )
 }

@@ -1,18 +1,31 @@
-import { rung, type Program } from '../engine'
+import { rung, type Program, type TagValues } from '../engine'
 import type { LevelTest } from './checker'
+import type { HmiPlay } from '../hmi/types'
 import type { Device, IoTag, Plant } from './io'
+import { stMotor, stOven, stTower, stTraffic, type StPlay } from './levelsAdvanced'
+import { hmiAlarms, hmiConveyor, hmiDiagnose, hmiScreens, hmiTank } from './levelsHmi'
+import { analogTank, batchScale, fixMixer, pumpAlarms, trafficLight } from './levelsIntermediate'
 import { level4, level5, level6 } from './levelsTimers'
 
+export type Track = 'beginner' | 'intermediate' | 'hmi' | 'advanced'
+
 export interface LevelInfo {
-  /** 1-based level number */
+  /** Unique level number, used in links and saved progress. */
   number: number
+  track: Track
   machine: string
   goal: string
   /** Friendly names first, with the real instruction mnemonics in brackets */
   teaches: string[]
-  /** Everything needed to play the level. Missing means "coming soon". */
+  /** Everything needed to play a ladder level. Missing means "coming soon". */
   play?: LevelPlay
+  /** HMI levels: the program is written and the player builds screens. */
+  hmi?: HmiPlay
+  /** Structured text levels: the program is typed, not drawn. */
+  st?: StPlay
 }
+
+export const isPlayable = (level: LevelInfo): boolean => Boolean(level.play || level.hmi || level.st)
 
 export interface LevelPlay {
   /** A short story: what the machine is and what "working" means. */
@@ -27,6 +40,8 @@ export interface LevelPlay {
   solution: Program
   /** Simulated machine physics, for levels with sensors (e.g. a tank). */
   plant?: Plant
+  /** Tag values at power-up, e.g. a recipe target. */
+  initial?: TagValues
 }
 
 const emptyStart: Program = { rungs: [rung()] }
@@ -226,6 +241,7 @@ const level3: LevelPlay = {
 
 export const LEVELS: LevelInfo[] = [
   {
+    track: 'beginner',
     number: 1,
     machine: 'Push-button lamp',
     goal: 'Turn the lamp on while the button is held.',
@@ -233,6 +249,7 @@ export const LEVELS: LevelInfo[] = [
     play: level1,
   },
   {
+    track: 'beginner',
     number: 2,
     machine: 'Safety stop',
     goal: 'Keep the lamp on unless the emergency stop is pressed.',
@@ -240,6 +257,7 @@ export const LEVELS: LevelInfo[] = [
     play: level2,
   },
   {
+    track: 'beginner',
     number: 3,
     machine: 'Motor start/stop',
     goal: 'Start runs the motor until Stop is pressed.',
@@ -247,6 +265,7 @@ export const LEVELS: LevelInfo[] = [
     play: level3,
   },
   {
+    track: 'beginner',
     number: 4,
     machine: 'Delayed fan',
     goal: 'The fan starts 5 s after the heater and runs 10 s after it stops.',
@@ -254,6 +273,7 @@ export const LEVELS: LevelInfo[] = [
     play: level4,
   },
   {
+    track: 'beginner',
     number: 5,
     machine: 'Box counter',
     goal: 'Stop the conveyor after 6 boxes pass the sensor.',
@@ -261,10 +281,143 @@ export const LEVELS: LevelInfo[] = [
     play: level5,
   },
   {
+    track: 'beginner',
     number: 6,
     machine: 'Tank fill station',
     goal: 'Fill to the high level, mix for 8 s, then drain to low.',
     teaches: ['Step sequences', 'Everything so far, together'],
     play: level6,
   },
+  {
+    track: 'intermediate',
+    number: 7,
+    machine: 'Batch scale',
+    goal: 'Weigh flour to a 25 or 40 kg recipe and check it’s in spec.',
+    teaches: ['Copy value (MOV)', 'Add (ADD), Subtract (SUB)', 'Compares (LES, GEQ, LIM)'],
+    play: batchScale,
+  },
+  {
+    track: 'intermediate',
+    number: 8,
+    machine: 'Water tower',
+    goal: 'Scale a 4-20 mA level sensor and keep the tower between 20% and 80%.',
+    teaches: ['Scale (SCP)', 'Multiply (MUL)', 'Deadband control', 'Analog alarms'],
+    play: analogTank,
+  },
+  {
+    track: 'intermediate',
+    number: 9,
+    machine: 'Traffic light',
+    goal: 'Run a four-step traffic light cycle with a step number.',
+    teaches: ['Step sequences with a DINT', 'Equal (EQU)', 'Timers per step'],
+    play: trafficLight,
+  },
+  {
+    track: 'intermediate',
+    number: 10,
+    machine: 'Pump station alarms',
+    goal: 'Latch alarms, sound a horn, acknowledge and reset safely.',
+    teaches: ['Alarm latching', 'Acknowledge and reset', 'Interlocks'],
+    play: pumpAlarms,
+  },
+  {
+    track: 'intermediate',
+    number: 11,
+    machine: 'Fix the mixer',
+    goal: 'Find and fix three bugs in someone else’s program.',
+    teaches: ['Troubleshooting', 'Reading power flow', 'Safety interlocks'],
+    play: fixMixer,
+  },
+  {
+    track: 'hmi',
+    number: 12,
+    machine: 'First operator screen',
+    goal: 'Build a touch screen to start, stop and watch a conveyor.',
+    teaches: ['Tying screen objects to tags', 'Push buttons and indicators', 'Why an HMI stop isn’t an E-stop'],
+    hmi: hmiConveyor,
+  },
+  {
+    track: 'hmi',
+    number: 13,
+    machine: 'Tank overview',
+    goal: 'Show a tank level as a number and a bar, and let operators set it safely.',
+    teaches: ['Toggle vs push button', 'Number displays and bar graphs', 'Entry limits'],
+    hmi: hmiTank,
+  },
+  {
+    track: 'hmi',
+    number: 14,
+    machine: 'Alarms and trends',
+    goal: 'Give the pump station alarm banners, Ack and Reset, and a pressure trend.',
+    teaches: ['Alarm messages', 'Acknowledge and reset from the HMI', 'Trends'],
+    hmi: hmiAlarms,
+  },
+  {
+    track: 'hmi',
+    number: 15,
+    machine: 'Screens and security',
+    goal: 'Split the tank HMI into Main and Setup, and lock the setpoint to Maintenance.',
+    teaches: ['Screen navigation', 'User security levels'],
+    hmi: hmiScreens,
+  },
+  {
+    track: 'hmi',
+    number: 16,
+    machine: 'Diagnose the screen',
+    goal: 'Fix three operator complaints caused by a badly built HMI.',
+    teaches: ['HMI troubleshooting', 'Command vs feedback', 'Raw vs scaled values'],
+    hmi: hmiDiagnose,
+  },
+  {
+    track: 'advanced',
+    number: 17,
+    machine: 'Start/stop in structured text',
+    goal: 'Write your first structured text: the fan start/stop circuit.',
+    teaches: ['Statements and :=', 'AND, OR, NOT', 'Seal-in as a formula'],
+    st: stMotor,
+  },
+  {
+    track: 'advanced',
+    number: 18,
+    machine: 'Oven timers in ST',
+    goal: 'Call timers from structured text and build a run-on from an on-delay.',
+    teaches: ['Timer calls (IN, PT)', 'Time literals like T#5s', 'Reading .DN'],
+    st: stOven,
+  },
+  {
+    track: 'advanced',
+    number: 19,
+    machine: 'Water tower in ST',
+    goal: 'Scale an analog input with a formula and control a pump with IF.',
+    teaches: ['Math formulas', 'IF / ELSIF / END_IF', 'Assigning a compare'],
+    st: stTower,
+  },
+  {
+    track: 'advanced',
+    number: 20,
+    machine: 'Traffic light state machine',
+    goal: 'Rebuild the traffic light as a CASE state machine.',
+    teaches: ['CASE state machines', 'Step transitions', 'Timers per state'],
+    st: stTraffic,
+  },
 ]
+
+export const TRACKS: { id: Track; name: string; blurb: string; needs?: Track }[] = [
+  { id: 'beginner', name: 'Beginner', blurb: 'Contacts, coils, latches, timers and counters. Start here.' },
+  {
+    id: 'intermediate',
+    name: 'Intermediate',
+    blurb: 'Real ladder programs: numbers, math, compares, analog sensors, sequences, alarms and troubleshooting.',
+    needs: 'beginner',
+  },
+  { id: 'hmi', name: 'HMI', blurb: 'Build operator screens on top of your programs, and use them to find faults.', needs: 'beginner' },
+  { id: 'advanced', name: 'Advanced', blurb: 'Beyond ladder: structured text, with formulas, IF and CASE state machines.', needs: 'intermediate' },
+]
+
+/** "Level 3" for beginners, "Intermediate 1" for the other tracks. */
+export function levelTitle(level: LevelInfo): string {
+  if (level.track === 'beginner') return `Level ${level.number}`
+  const track = TRACKS.find((t) => t.id === level.track)!
+  const index = LEVELS.filter((l) => l.track === level.track).indexOf(level) + 1
+  return `${track.name} ${index}`
+}

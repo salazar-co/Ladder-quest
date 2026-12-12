@@ -3,7 +3,9 @@ import { Bench } from './editor/Bench'
 import { Learn } from './game/Learn'
 import { LevelPage } from './game/LevelPage'
 import { loadProgress } from './game/progress'
-import { LEVELS } from './game/levels'
+import { HmiLevelPage } from './game/HmiLevelPage'
+import { StLevelPage } from './game/StLevelPage'
+import { LEVELS, TRACKS, isPlayable, levelTitle } from './game/levels'
 import './App.css'
 import './editor/editor.css'
 import './game/game.css'
@@ -31,6 +33,10 @@ function App() {
   let page
   if (level?.play) {
     page = <LevelPage key={level.number} level={level} next={LEVELS[levelIndex + 1]} />
+  } else if (level?.hmi) {
+    page = <HmiLevelPage key={level.number} level={level} next={LEVELS[levelIndex + 1]} />
+  } else if (level?.st) {
+    page = <StLevelPage key={level.number} level={level} next={LEVELS[levelIndex + 1]} />
   } else if (route === 'learn') {
     page = <Learn />
   } else if (route === 'bench') {
@@ -67,7 +73,7 @@ function App() {
 
 function Home() {
   const { completed } = loadProgress()
-  const nextLevel = LEVELS.find((l) => l.play && !completed.includes(l.number))
+  const nextLevel = LEVELS.find((l) => isPlayable(l) && !completed.includes(l.number))
   return (
     <>
       <section className="hero">
@@ -78,7 +84,7 @@ function Home() {
         <div className="hero-actions">
           {nextLevel ? (
             <a className="button primary" href={`#/level/${nextLevel.number}`}>
-              {completed.length === 0 ? 'Start level 1' : `Continue: level ${nextLevel.number}`}
+              {completed.length === 0 ? 'Start level 1' : `Continue: ${levelTitle(nextLevel)}`}
             </a>
           ) : (
             <span className="all-done">You’ve finished every level. Nice work!</span>
@@ -92,34 +98,56 @@ function Home() {
         </div>
       </section>
 
-      <section>
-        <h2>Beginner levels</h2>
-        <p className="progress-note">
-          {completed.length} of {LEVELS.filter((l) => l.play).length} complete. Your progress and programs are saved in
-          this browser.
-        </p>
-        <ol className="levels">
-          {LEVELS.map((level) => (
-            <li key={level.number} className="level">
-              <div className="level-head">
-                <span className={`level-number${completed.includes(level.number) ? ' done' : ''}`}>
-                  {completed.includes(level.number) ? '✓' : level.number}
+      {TRACKS.map((track) => {
+        const levels = LEVELS.filter((l) => l.track === track.id)
+        const playable = levels.filter(isPlayable)
+        const done = playable.filter((l) => completed.includes(l.number)).length
+        const prereq = track.needs ? LEVELS.filter((l) => l.track === track.needs && isPlayable(l)) : []
+        const locked = prereq.some((l) => !completed.includes(l.number))
+        const needsName = TRACKS.find((t) => t.id === track.needs)?.name
+        return (
+          <section key={track.id} className={`track${locked ? ' locked' : ''}`}>
+            <h2>
+              {track.name}
+              {playable.length > 0 && (
+                <span className="track-progress">
+                  {done} / {playable.length}
                 </span>
-                <span className="level-machine">{level.machine}</span>
-                {level.play ? (
-                  <a className="level-play" href={`#/level/${level.number}`}>
-                    {completed.includes(level.number) ? 'Play again →' : 'Play →'}
-                  </a>
-                ) : (
-                  <span className="level-status">Coming soon</span>
-                )}
-              </div>
-              <p className="level-goal">{level.goal}</p>
-              <p className="level-teaches">You'll learn: {level.teaches.join(', ')}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
+              )}
+            </h2>
+            <p className="progress-note">
+              {track.blurb}
+              {locked && needsName && ` Recommended after the ${needsName} track, but you can jump in any time.`}
+            </p>
+            {levels.length === 0 ? (
+              <p className="level-status">Coming soon.</p>
+            ) : (
+              <ol className="levels">
+                {levels.map((level) => (
+                  <li key={level.number} className="level">
+                    <div className="level-head">
+                      <span className={`level-number${completed.includes(level.number) ? ' done' : ''}`}>
+                        {completed.includes(level.number) ? '✓' : levelTitle(level).split(' ').at(-1)}
+                      </span>
+                      <span className="level-machine">{level.machine}</span>
+                      {isPlayable(level) ? (
+                        <a className="level-play" href={`#/level/${level.number}`}>
+                          {completed.includes(level.number) ? 'Play again →' : 'Play →'}
+                        </a>
+                      ) : (
+                        <span className="level-status">Coming soon</span>
+                      )}
+                    </div>
+                    <p className="level-goal">{level.goal}</p>
+                    <p className="level-teaches">You'll learn: {level.teaches.join(', ')}</p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        )
+      })}
+      <p className="progress-note">Your progress and programs are saved in this browser.</p>
     </>
   )
 }

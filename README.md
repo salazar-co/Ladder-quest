@@ -41,8 +41,21 @@ to a tank fill station with a simulated liquid level. The engine supports XIC, X
 OTL, OTU, branches, TON, TOF, CTU and RES. Progress and programs are saved in the
 browser, and there's a getting-started guide and a free-play practice bench.
 
-Play it at https://salazar-co.github.io/Ladder-quest/. Next up: the Intermediate and HMI
-tracks from the build plan.
+The Intermediate track has started: DINT and REAL tags, MOV, ADD, SUB, MUL, DIV, the
+compares (EQU, NEQ, GRT, GEQ, LES, LEQ, LIM) and SCP scaling, with a batch scale, an
+analog water tower, a traffic light sequence, pump station alarms (latch, acknowledge,
+reset) and a troubleshooting level where you fix someone else's buggy program.
+
+The HMI track has five levels where the controller program is already written and you build
+the operator screen: push buttons, toggles, indicators, number displays and entries with
+limits, bar graphs, trends, alarm banners, screen navigation and Maintenance-only security.
+The last level is fixing a badly built screen from operator complaints.
+
+The Advanced track has four structured text levels with a small ST interpreter (assignments,
+IF/ELSIF, CASE, math, timer and counter calls, T#5s literals) and friendly line-numbered errors.
+The levels revisit earlier machines so you can compare ladder and ST side by side.
+
+Play it at https://salazar-co.github.io/Ladder-quest/.
 
 Built for beginners first: instructions show friendly names ("Is it on?") with the real
 mnemonics (XIC) alongside, and early levels are guided.

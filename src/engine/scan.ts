@@ -1,4 +1,4 @@
-import { bit, type Element, type Instruction, type Program, type TagValues } from './types'
+import { bit, isLiteral, type Element, type Instruction, type Program, type TagValues } from './types'
 
 /**
  * Power flow recorded during a scan, keyed by element path.
@@ -26,13 +26,20 @@ export const SCAN_TIME_MS = 100
  *    any tag written by a rung above it in the same scan.
  * 3. Write outputs: the returned tags are what the machine reads.
  *
- * Timers advance by `dt` milliseconds per scan. None of the arguments are
- * modified.
+ * Timers advance by `dt` milliseconds per scan. Values written to tags in
+ * `integerTags` (DINTs) are rounded to whole numbers. None of the arguments
+ * are modified.
  */
-export function scan(program: Program, tags: TagValues, inputs: TagValues = {}, dt = SCAN_TIME_MS): ScanResult {
+export function scan(
+  program: Program,
+  tags: TagValues,
+  inputs: TagValues = {},
+  dt = SCAN_TIME_MS,
+  integerTags: ReadonlySet<string> = new Set(),
+): ScanResult {
   const state: TagValues = { ...tags, ...inputs }
   const trace: PowerTrace = {}
-  const ctx: Ctx = { state, trace, dt }
+  const ctx: Ctx = { state, trace, dt, integerTags }
 
   program.rungs.forEach((rung, r) => {
     solveSeries(rung.elements, true, String(r), ctx)
@@ -46,6 +53,7 @@ interface Ctx {
   state: TagValues
   trace: PowerTrace
   dt: number
+  integerTags: ReadonlySet<string>
 }
 
 function solveSeries(elements: Element[], powerIn: boolean, path: string, ctx: Ctx): boolean {
@@ -99,6 +107,8 @@ function solveElement(element: Element, powerIn: boolean, path: string, ctx: Ctx
       case 'RES':
         if (powerIn) reset(element.tag, state)
         break
+      default:
+        powerOut = numeric(element, powerIn, ctx)
     }
   }
 
@@ -175,4 +185,69 @@ function reset(tag: string, state: TagValues) {
   for (const b of ['EN', 'TT', 'DN', 'CU']) {
     if (`${tag}.${b}` in state) state[`${tag}.${b}`] = false
   }
+}
+
+/* Numeric instructions ---------------------------------------------------- */
+
+function read(operand: string | undefined, state: TagValues): number {
+  if (operand === undefined || operand.trim() === '') return 0
+  if (isLiteral(operand)) return Number(operand)
+  return Number(state[operand] ?? 0)
+}
+
+function write(dest: string | undefined, value: number, { state, integerTags }: Ctx) {
+  if (!dest) return
+  // Real controllers round to the nearest whole number when storing in a DINT.
+  state[dest] = integerTags.has(dest) ? Math.round(value) : value
+}
+
+/**
+ * Math and move instructions act only while the rung is true and pass the
+ * rung condition on. Compares are conditions, like contacts.
+ */
+function numeric(ins: Instruction, powerIn: boolean, ctx: Ctx): boolean {
+  const ops = ins.operands ?? []
+  const v = (i: number) => read(ops[i], ctx.state)
+  switch (ins.op) {
+    case 'EQU':
+      return powerIn && v(0) === v(1)
+    case 'NEQ':
+      return powerIn && v(0) !== v(1)
+    case 'GRT':
+      return powerIn && v(0) > v(1)
+    case 'GEQ':
+      return powerIn && v(0) >= v(1)
+    case 'LES':
+      return powerIn && v(0) < v(1)
+    case 'LEQ':
+      return powerIn && v(0) <= v(1)
+    case 'LIM':
+      return powerIn && v(0) <= v(1) && v(1) <= v(2)
+  }
+  if (!powerIn) return false
+  switch (ins.op) {
+    case 'MOV':
+      write(ops[1], v(0), ctx)
+      break
+    case 'ADD':
+      write(ops[2], v(0) + v(1), ctx)
+      break
+    case 'SUB':
+      write(ops[2], v(0) - v(1), ctx)
+      break
+    case 'MUL':
+      write(ops[2], v(0) * v(1), ctx)
+      break
+    case 'DIV':
+      // Dividing by zero would fault a real controller; here the result is 0.
+      write(ops[2], v(1) === 0 ? 0 : v(0) / v(1), ctx)
+      break
+    case 'SCP': {
+      const [input, inMin, inMax, outMin, outMax] = [v(0), v(1), v(2), v(3), v(4)]
+      const span = inMax - inMin
+      write(ops[5], span === 0 ? outMin : outMin + ((input - inMin) * (outMax - outMin)) / span, ctx)
+      break
+    }
+  }
+  return true
 }

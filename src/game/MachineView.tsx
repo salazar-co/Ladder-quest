@@ -7,7 +7,7 @@ interface Props {
   values: TagValues
   machine: PlantState
   onPress: (tag: string, down: boolean) => void
-  onSwitch: (tag: string, on: boolean) => void
+  onSwitch: (tag: string, on: boolean | number) => void
 }
 
 /** The machine the program controls: buttons and switches to touch, lamps and motors to watch. */
@@ -66,8 +66,40 @@ export function MachineView({ devices, controls, values, machine, onPress, onSwi
                 <span className="device-sub">{on ? 'ON' : 'OFF'}</span>
               </div>
             )
+          case 'dial': {
+            const v = Number(controls.switches[d.tag] ?? d.min ?? 0)
+            return (
+              <div key={d.tag} className="device dial">
+                <input
+                  type="range"
+                  min={d.min ?? 0}
+                  max={d.max ?? 100}
+                  step={d.step ?? 1}
+                  value={v}
+                  aria-label={d.label}
+                  onChange={(e) => onSwitch(d.tag, Number(e.target.value))}
+                />
+                <span className="device-label">{d.label}</span>
+                <span className="device-sub">
+                  {v} {d.unit}
+                </span>
+              </div>
+            )
+          }
+          case 'display': {
+            const v = Number(values[d.tag] ?? 0)
+            return (
+              <div key={d.tag} className="device">
+                <span className="counter-display" role="img" aria-label={`${d.label}: ${v} ${d.unit ?? ''}`}>
+                  {Number.isInteger(v) ? v : v.toFixed(1)}
+                </span>
+                <span className="device-label">{d.label}</span>
+                <span className="device-sub">{d.unit}</span>
+              </div>
+            )
+          }
           case 'tank': {
-            const level = machine[d.tag] ?? 0
+            const level = ((machine[d.tag] ?? 0) / (d.full ?? 100)) * 100
             return (
               <div key={d.tag} className="device">
                 <svg className="tank" viewBox="0 0 60 90" role="img" aria-label={`${d.label} ${Math.round(level)}% full`}>

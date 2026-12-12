@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FRIENDLY_NAMES, SCAN_TIME_MS, bit, scan, validate, type Op, type PowerTrace, type Program, type TagValues } from '../engine'
-import { inputsFrom, type ControlState, type Device, type IoTag, type Plant, type PlantState } from '../game/io'
+import { inputsFrom, integerTags, type ControlState, type Device, type IoTag, type Plant, type PlantState } from '../game/io'
 import { MachineView } from '../game/MachineView'
 import { Ladder } from './Ladder'
 import { SYMBOLS } from './symbols'
+import { tagValueText } from './tagText'
 import {
   addBranchPath,
   addRung,
@@ -12,13 +13,14 @@ import {
   removeBranchPath,
   removeElement,
   removeRung,
+  setOperand,
   setPreset,
   setTag,
   wrapInBranch,
   type ElementAddr,
 } from './model'
 
-const PALETTE: { op: Op; help: string; needs?: 'TIMER' | 'COUNTER' | 'EITHER' }[] = [
+const PALETTE: { op: Op; help: string; needs?: 'TIMER' | 'COUNTER' | 'EITHER' | 'NUMBER' }[] = [
   { op: 'XIC', help: 'Passes power when its tag is ON.' },
   { op: 'XIO', help: 'Passes power when its tag is OFF.' },
   { op: 'OTE', help: 'Turns its tag ON while the rung has power, OFF when it doesn’t.' },
@@ -28,6 +30,19 @@ const PALETTE: { op: Op; help: string; needs?: 'TIMER' | 'COUNTER' | 'EITHER' }[
   { op: 'TOF', help: 'Off-delay timer: .DN is on while the rung has power and for the preset after it loses power.', needs: 'TIMER' },
   { op: 'CTU', help: 'Counter: adds 1 each time the rung goes from off to on; .DN turns on at the preset.', needs: 'COUNTER' },
   { op: 'RES', help: 'Resets a timer or counter back to 0.', needs: 'EITHER' },
+  { op: 'MOV', help: 'Copies Source into Dest while the rung is true.', needs: 'NUMBER' },
+  { op: 'ADD', help: 'Dest = A + B while the rung is true.', needs: 'NUMBER' },
+  { op: 'SUB', help: 'Dest = A − B while the rung is true.', needs: 'NUMBER' },
+  { op: 'MUL', help: 'Dest = A × B while the rung is true.', needs: 'NUMBER' },
+  { op: 'DIV', help: 'Dest = A ÷ B while the rung is true.', needs: 'NUMBER' },
+  { op: 'EQU', help: 'Passes power when A equals B.', needs: 'NUMBER' },
+  { op: 'NEQ', help: 'Passes power when A is not equal to B.', needs: 'NUMBER' },
+  { op: 'GRT', help: 'Passes power when A is greater than B.', needs: 'NUMBER' },
+  { op: 'GEQ', help: 'Passes power when A is greater than or equal to B.', needs: 'NUMBER' },
+  { op: 'LES', help: 'Passes power when A is less than B.', needs: 'NUMBER' },
+  { op: 'LEQ', help: 'Passes power when A is less than or equal to B.', needs: 'NUMBER' },
+  { op: 'LIM', help: 'Passes power when Low ≤ Test ≤ High.', needs: 'NUMBER' },
+  { op: 'SCP', help: 'Scales Input from the In range to the Out range, into Dest.', needs: 'NUMBER' },
 ]
 
 export interface WorkbenchProps {
@@ -39,11 +54,13 @@ export interface WorkbenchProps {
   actions?: ReactNode
   /** Machine physics, for levels with sensors. */
   plant?: Plant
+  /** Tag values at power-up and after Reset. */
+  initial?: TagValues
 }
 
 /** Ladder editor + simulated machine + run controls. */
-export function Workbench({ tags, devices, program, onProgramChange, actions, plant }: WorkbenchProps) {
-  const [values, setValues] = useState<TagValues>({})
+export function Workbench({ tags, devices, program, onProgramChange, actions, plant, initial }: WorkbenchProps) {
+  const [values, setValues] = useState<TagValues>(() => ({ ...initial }))
   const [trace, setTrace] = useState<PowerTrace | null>(null)
   const [running, setRunning] = useState(false)
   const [placing, setPlacing] = useState<Op | null>(null)
@@ -53,6 +70,7 @@ export function Workbench({ tags, devices, program, onProgramChange, actions, pl
 
   const problems = useMemo(() => validate(program, tags), [program, tags])
   const inputs = useMemo(() => inputsFrom(tags, controls), [tags, controls])
+  const ints = useMemo(() => integerTags(tags), [tags])
   const canRun = problems.length === 0
   // An edit that breaks the program stops it.
   const isRunning = running && canRun
@@ -67,7 +85,7 @@ export function Workbench({ tags, devices, program, onProgramChange, actions, pl
   const doScan = () => {
     const { program, inputs, values, machine } = live.current
     const sensors = plant?.sensors(machine) ?? {}
-    const result = scan(program, values, { ...inputs, ...sensors }, SCAN_TIME_MS)
+    const result = scan(program, values, { ...inputs, ...sensors }, SCAN_TIME_MS, ints)
     const nextMachine = plant ? plant.step(machine, result.tags, SCAN_TIME_MS) : machine
     live.current.values = result.tags
     live.current.machine = nextMachine
@@ -102,7 +120,8 @@ export function Workbench({ tags, devices, program, onProgramChange, actions, pl
       return { ...prev, held }
     })
 
-  const flip = (name: string, on: boolean) => setControls((prev) => ({ ...prev, switches: { ...prev.switches, [name]: on } }))
+  const flip = (name: string, on: boolean | number) =>
+    setControls((prev) => ({ ...prev, switches: { ...prev.switches, [name]: on } }))
 
   return (
     <div className="bench">
@@ -111,6 +130,7 @@ export function Workbench({ tags, devices, program, onProgramChange, actions, pl
           {PALETTE.filter(({ needs }) => {
             if (!needs) return true
             const has = (type: string) => tags.some((t) => t.type === type)
+            if (needs === 'NUMBER') return has('DINT') || has('REAL')
             return needs === 'EITHER' ? has('TIMER') || has('COUNTER') : has(needs)
           }).map(({ op, help }) => (
             <button
@@ -167,6 +187,7 @@ export function Workbench({ tags, devices, program, onProgramChange, actions, pl
         onSelect={setSelected}
         onSetTag={(addr, tag) => onProgramChange(setTag(program, addr, tag))}
         onSetPreset={(addr, preset) => onProgramChange(setPreset(program, addr, preset))}
+        onSetOperand={(addr, i, value) => onProgramChange(setOperand(program, addr, i, value))}
         onRemoveRung={(r) => edit(removeRung(program, r))}
         onRemovePath={(addr, p) => edit(removeBranchPath(program, addr, p))}
       />
@@ -189,7 +210,7 @@ export function Workbench({ tags, devices, program, onProgramChange, actions, pl
         <button
           onClick={() => {
             setRunning(false)
-            setValues({})
+            setValues({ ...initial })
             setTrace(null)
             setMachine(plant?.initial ?? {})
           }}
@@ -214,7 +235,7 @@ export function Workbench({ tags, devices, program, onProgramChange, actions, pl
           <table className="tags">
             <tbody>
               {tags.map((t) => {
-                const on = t.type === 'BOOL' ? bit(values, t.name) : bit(values, `${t.name}.DN`)
+                const on = t.type === 'BOOL' ? bit(values, t.name) : t.type === 'TIMER' || t.type === 'COUNTER' ? bit(values, `${t.name}.DN`) : false
                 return (
                   <tr key={t.name}>
                     <td>
@@ -232,13 +253,4 @@ export function Workbench({ tags, devices, program, onProgramChange, actions, pl
       </div>
     </div>
   )
-}
-
-function tagValueText(t: IoTag, values: TagValues): string {
-  if (t.type === 'BOOL') return bit(values, t.name) ? 'ON (1)' : 'OFF (0)'
-  const acc = Number(values[`${t.name}.ACC`] ?? 0)
-  const pre = Number(values[`${t.name}.PRE`] ?? 0)
-  const dn = bit(values, `${t.name}.DN`) ? ' · DN' : ''
-  if (t.type === 'TIMER') return `${(acc / 1000).toFixed(1)} / ${(pre / 1000).toFixed(1)} s${dn}`
-  return `${acc} / ${pre}${dn}`
 }

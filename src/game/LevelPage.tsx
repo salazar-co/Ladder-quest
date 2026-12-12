@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import type { Program } from '../engine'
 import { Workbench } from '../editor/Workbench'
+import { CheckReport } from './CheckReport'
 import { checkProgram, type CheckResult } from './checker'
-import type { LevelInfo } from './levels'
+import { levelTitle, type LevelInfo } from './levels'
 import { loadProgress, markComplete, saveProgram } from './progress'
 
 interface Props {
@@ -23,7 +24,7 @@ export function LevelPage({ level, next }: Props) {
   }
 
   const check = () => {
-    const r = checkProgram(program, play.tags, play.tests, play.plant)
+    const r = checkProgram(program, play.tags, play.tests, { plant: play.plant, initial: play.initial })
     if (r.passed) markComplete(level.number)
     setResult(r)
   }
@@ -34,7 +35,7 @@ export function LevelPage({ level, next }: Props) {
         ← All levels
       </a>
       <h2>
-        Level {level.number}: {level.machine}
+        {levelTitle(level)}: {level.machine}
       </h2>
 
       <div className="brief">
@@ -64,6 +65,7 @@ export function LevelPage({ level, next }: Props) {
         program={program}
         onProgramChange={change}
         plant={play.plant}
+        initial={play.initial}
         actions={
           <>
             <button onClick={() => change(play.start)} title="Throw away your rungs and start over">
@@ -77,43 +79,6 @@ export function LevelPage({ level, next }: Props) {
       />
 
       {result && <CheckReport result={result} next={next} />}
-    </div>
-  )
-}
-
-function CheckReport({ result, next }: { result: CheckResult; next?: LevelInfo }) {
-  if (result.problems.length > 0) {
-    return (
-      <div className="report fail" role="status">
-        <h3>Not quite ready to test</h3>
-        <p>Fix these first:</p>
-        <ul>
-          {result.problems.map((p, i) => (
-            <li key={i}>{p}</li>
-          ))}
-        </ul>
-      </div>
-    )
-  }
-  return (
-    <div className={`report ${result.passed ? 'pass' : 'fail'}`} role="status">
-      <h3>{result.passed ? '🎉 Level complete!' : 'Almost there'}</h3>
-      <ul className="results">
-        {result.results.map((r) => (
-          <li key={r.name} className={r.passed ? 'ok' : 'bad'}>
-            <span className="mark">{r.passed ? '✓' : '✗'}</span> {r.name}
-            {r.message && <div className="why">{r.message}</div>}
-          </li>
-        ))}
-      </ul>
-      {result.passed &&
-        (next?.play ? (
-          <a className="next" href={`#/level/${next.number}`}>
-            Next: Level {next.number}, {next.machine} →
-          </a>
-        ) : (
-          <p>That’s every level available so far. More are on the way!</p>
-        ))}
     </div>
   )
 }

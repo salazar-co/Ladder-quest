@@ -131,3 +131,12 @@ export function setPreset(program: Program, addr: ElementAddr, preset: number | 
   if (el?.kind !== 'instruction') return program
   return replaceElement(program, addr, { ...el, preset } satisfies Instruction)
 }
+
+export function setOperand(program: Program, addr: ElementAddr, index: number, value: string): Program {
+  const el = getElement(program, addr)
+  if (el?.kind !== 'instruction') return program
+  const operands = [...(el.operands ?? [])]
+  while (operands.length <= index) operands.push('')
+  operands[index] = value
+  return replaceElement(program, addr, { ...el, operands } satisfies Instruction)
+}

@@ -28,7 +28,7 @@ export interface Plant {
 export type PlantState = Record<string, number>
 
 /** What the player can see and touch on a machine. */
-export type DeviceKind = 'pushbutton' | 'stopbutton' | 'switch' | 'lamp' | 'motor' | 'tank' | 'counter'
+export type DeviceKind = 'pushbutton' | 'stopbutton' | 'switch' | 'lamp' | 'motor' | 'tank' | 'counter' | 'dial' | 'display'
 
 export interface Device {
   /** The tag shown or driven. For a tank this is the plant state key. */
@@ -37,6 +37,13 @@ export interface Device {
   label: string
   /** Lamp colour. */
   color?: 'green' | 'red' | 'amber'
+  /** Dial range, and units for dials and displays. */
+  min?: number
+  max?: number
+  step?: number
+  unit?: string
+  /** Tank: maximum of the plant value (default 100). */
+  full?: number
 }
 
 /** State of the physical controls: buttons being held, switch positions. */
@@ -52,7 +59,10 @@ export function inputsFrom(tags: IoTag[], controls: ControlState): TagValues {
   const inputs: TagValues = {}
   for (const tag of tags) {
     if (tag.io !== 'input' || tag.sensor) continue
-    if (tag.momentary) {
+    if (tag.type === 'DINT' || tag.type === 'REAL') {
+      // Analog input set by a dial on the machine.
+      inputs[tag.name] = Number(controls.switches[tag.name] ?? 0)
+    } else if (tag.momentary) {
       const pressed = controls.held.has(tag.name)
       inputs[tag.name] = tag.normallyClosed ? !pressed : pressed
     } else {
@@ -61,3 +71,6 @@ export function inputsFrom(tags: IoTag[], controls: ControlState): TagValues {
   }
   return inputs
 }
+
+/** Names of whole-number (DINT) tags, so the engine can round values written to them. */
+export const integerTags = (tags: IoTag[]): Set<string> => new Set(tags.filter((t) => t.type === 'DINT').map((t) => t.name))
