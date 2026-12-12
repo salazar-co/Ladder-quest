@@ -9,12 +9,29 @@ export interface IoTag extends TagDefinition {
   momentary?: boolean
   /** Input only: the contact is closed (ON) when the button is NOT pressed. */
   normallyClosed?: boolean
+  /** Input only: driven by the machine simulation (e.g. a level switch), not by a control. */
+  sensor?: boolean
 }
 
+/**
+ * A simulated machine with physical state (a tank level, a box position)
+ * that reacts to the program's outputs and drives sensor inputs.
+ */
+export interface Plant {
+  initial: PlantState
+  /** Advance the machine by `dt` ms, given the controller's outputs. */
+  step: (state: PlantState, outputs: TagValues, dt: number) => PlantState
+  /** Sensor inputs the controller reads in this state. */
+  sensors: (state: PlantState) => TagValues
+}
+
+export type PlantState = Record<string, number>
+
 /** What the player can see and touch on a machine. */
-export type DeviceKind = 'pushbutton' | 'stopbutton' | 'switch' | 'lamp' | 'motor'
+export type DeviceKind = 'pushbutton' | 'stopbutton' | 'switch' | 'lamp' | 'motor' | 'tank' | 'counter'
 
 export interface Device {
+  /** The tag shown or driven. For a tank this is the plant state key. */
   tag: string
   kind: DeviceKind
   label: string
@@ -34,7 +51,7 @@ export const NO_CONTROLS: ControlState = { held: new Set(), switches: {} }
 export function inputsFrom(tags: IoTag[], controls: ControlState): TagValues {
   const inputs: TagValues = {}
   for (const tag of tags) {
-    if (tag.io !== 'input') continue
+    if (tag.io !== 'input' || tag.sensor) continue
     if (tag.momentary) {
       const pressed = controls.held.has(tag.name)
       inputs[tag.name] = tag.normallyClosed ? !pressed : pressed

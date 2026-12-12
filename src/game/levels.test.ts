@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { OTE, OTL, OTU, XIC, XIO, branch, rung } from '../engine'
+import { CTU, OTE, OTL, OTU, RES, TON, XIC, XIO, branch, rung } from '../engine'
 import { checkProgram } from './checker'
 import { LEVELS } from './levels'
 
@@ -19,16 +19,19 @@ describe('LEVELS', () => {
     const play = level.play!
     describe(`level ${level.number}: ${level.machine}`, () => {
       it('passes with its own solution', () => {
-        expect(checkProgram(play.solution, play.tags, play.tests)).toMatchObject({ passed: true, problems: [] })
+        expect(checkProgram(play.solution, play.tags, play.tests, play.plant)).toMatchObject({ passed: true, problems: [] })
       })
 
       it('fails with the empty starting program', () => {
-        expect(checkProgram(play.start, play.tags, play.tests).passed).toBe(false)
+        expect(checkProgram(play.start, play.tags, play.tests, play.plant).passed).toBe(false)
       })
 
       it('only uses its own tags on devices', () => {
         const names = new Set(play.tags.map((t) => t.name))
-        for (const d of play.devices) expect(names.has(d.tag)).toBe(true)
+        for (const d of play.devices) {
+          if (d.kind === 'tank') expect(play.plant?.initial).toHaveProperty(d.tag)
+          else expect(names.has(d.tag)).toBe(true)
+        }
       })
     })
   }
@@ -63,5 +66,28 @@ describe('level checks catch common mistakes', () => {
     const result = checkProgram({ rungs: [rung(XIC('Button'))] }, l1.tags, l1.tests)
     expect(result.problems).toHaveLength(1)
     expect(result.results).toEqual([])
+  })
+})
+
+describe('timer and counter levels catch common mistakes', () => {
+  const [, , , l4, l5] = LEVELS.map((l) => l.play!)
+
+  it('level 4: driving the fan straight from the on-delay fails the run-on test', () => {
+    const p = { rungs: [rung(XIC('Heat_Switch'), OTE('Heater')), rung(XIC('Heater'), TON('Fan_Delay', 5000)), rung(XIC('Fan_Delay.DN'), OTE('Fan'))] }
+    const failed = checkProgram(p, l4.tags, l4.tests).results.filter((r) => !r.passed)
+    expect(failed.map((r) => r.message)).toEqual(['The fan stopped the moment the heater turned off. It should run on for 10 seconds.'])
+  })
+
+  it('level 5: forgetting to stop the conveyor when full fails', () => {
+    const p = {
+      rungs: [
+        rung(branch([XIC('Start_PB')], [XIC('Conveyor')]), XIC('Stop_PB'), OTE('Conveyor')),
+        rung(XIC('Box_Eye'), CTU('Box_Count', 6)),
+        rung(XIC('Box_Count.DN'), OTE('Full_Lamp')),
+        rung(XIC('Reset_PB'), RES('Box_Count')),
+      ],
+    }
+    const failed = checkProgram(p, l5.tags, l5.tests).results.filter((r) => !r.passed)
+    expect(failed.map((r) => r.name)).toEqual(['Six boxes fill the crate'])
   })
 })

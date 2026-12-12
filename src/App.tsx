@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Bench } from './editor/Bench'
+import { Learn } from './game/Learn'
 import { LevelPage } from './game/LevelPage'
+import { loadProgress } from './game/progress'
 import { LEVELS } from './game/levels'
 import './App.css'
 import './editor/editor.css'
@@ -29,6 +31,8 @@ function App() {
   let page
   if (level?.play) {
     page = <LevelPage key={level.number} level={level} next={LEVELS[levelIndex + 1]} />
+  } else if (route === 'learn') {
+    page = <Learn />
   } else if (route === 'bench') {
     page = (
       <section>
@@ -62,6 +66,8 @@ function App() {
 }
 
 function Home() {
+  const { completed } = loadProgress()
+  const nextLevel = LEVELS.find((l) => l.play && !completed.includes(l.number))
   return (
     <>
       <section className="hero">
@@ -70,26 +76,39 @@ function Home() {
           ladder logic, press Run, and watch the machine respond. No experience needed.
         </p>
         <div className="hero-actions">
-          <a className="button primary" href="#/level/1">
-            Start level 1
+          {nextLevel ? (
+            <a className="button primary" href={`#/level/${nextLevel.number}`}>
+              {completed.length === 0 ? 'Start level 1' : `Continue: level ${nextLevel.number}`}
+            </a>
+          ) : (
+            <span className="all-done">You’ve finished every level. Nice work!</span>
+          )}
+          <a className="button" href="#/learn">
+            Getting started guide
           </a>
           <a className="button" href="#/bench">
-            Open the practice bench
+            Practice bench
           </a>
         </div>
       </section>
 
       <section>
         <h2>Beginner levels</h2>
+        <p className="progress-note">
+          {completed.length} of {LEVELS.filter((l) => l.play).length} complete. Your progress and programs are saved in
+          this browser.
+        </p>
         <ol className="levels">
           {LEVELS.map((level) => (
             <li key={level.number} className="level">
               <div className="level-head">
-                <span className="level-number">{level.number}</span>
+                <span className={`level-number${completed.includes(level.number) ? ' done' : ''}`}>
+                  {completed.includes(level.number) ? '✓' : level.number}
+                </span>
                 <span className="level-machine">{level.machine}</span>
                 {level.play ? (
                   <a className="level-play" href={`#/level/${level.number}`}>
-                    Play →
+                    {completed.includes(level.number) ? 'Play again →' : 'Play →'}
                   </a>
                 ) : (
                   <span className="level-status">Coming soon</span>

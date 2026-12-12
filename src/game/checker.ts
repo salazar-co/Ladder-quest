@@ -1,5 +1,5 @@
-import { scan, validate, type Program, type TagValues } from '../engine'
-import { inputsFrom, type ControlState, type IoTag } from './io'
+import { SCAN_TIME_MS, scan, validate, type Program, type TagValues } from '../engine'
+import { inputsFrom, type ControlState, type IoTag, type Plant } from './io'
 
 /**
  * One step of a level test: change the controls, let the program run for a
@@ -10,7 +10,7 @@ export interface TestStep {
   release?: string[]
   /** Set switch positions. */
   set?: TagValues
-  /** Scans to run after the change. Default 3. */
+  /** Scans (100 ms each) to run after the change. Default 3. */
   scans?: number
   expect: TagValues
   fail: string
@@ -35,19 +35,20 @@ export interface CheckResult {
   results: TestResult[]
 }
 
-export function checkProgram(program: Program, tags: IoTag[], tests: LevelTest[]): CheckResult {
+export function checkProgram(program: Program, tags: IoTag[], tests: LevelTest[], plant?: Plant): CheckResult {
   const problems = validate(program, tags).map((p) => p.message)
   if (problems.length > 0) return { passed: false, problems, results: [] }
 
-  const results = tests.map((test) => runTest(program, tags, test))
+  const results = tests.map((test) => runTest(program, tags, test, plant))
   return { passed: results.every((r) => r.passed), problems: [], results }
 }
 
-function runTest(program: Program, tags: IoTag[], test: LevelTest): TestResult {
+function runTest(program: Program, tags: IoTag[], test: LevelTest, plant?: Plant): TestResult {
   // Every test starts from power-up: all tags off, no buttons held.
   let values: TagValues = {}
   const held = new Set<string>()
   let switches: TagValues = {}
+  let machine = plant?.initial ?? {}
 
   for (const step of test.steps) {
     step.press?.forEach((t) => held.add(t))
@@ -56,11 +57,14 @@ function runTest(program: Program, tags: IoTag[], test: LevelTest): TestResult {
 
     const controls: ControlState = { held, switches }
     for (let i = 0; i < (step.scans ?? 3); i++) {
-      values = scan(program, values, inputsFrom(tags, controls)).tags
+      const inputs = { ...inputsFrom(tags, controls), ...(plant?.sensors(machine) ?? {}) }
+      values = scan(program, values, inputs, SCAN_TIME_MS).tags
+      if (plant) machine = plant.step(machine, values, SCAN_TIME_MS)
     }
 
     for (const [tag, want] of Object.entries(step.expect)) {
-      if ((values[tag] ?? false) !== want) return { name: test.name, passed: false, message: step.fail }
+      const got = typeof want === 'boolean' ? Boolean(values[tag]) : Number(values[tag] ?? 0)
+      if (got !== want) return { name: test.name, passed: false, message: step.fail }
     }
   }
   return { name: test.name, passed: true }

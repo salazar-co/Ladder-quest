@@ -20,7 +20,7 @@ your rungs in real time. If the boxes fall off the end of the belt, you debug an
 - Contacts and coils: XIC (examine if closed), XIO (examine if open), OTE (output energize)
 - Latching: seal-in circuits, OTL / OTU
 - Timers: TON, TOF, RTO, and their .EN / .TT / .DN bits
-- Counters: CTU, CTD, RES
+- Counters: CTU, RES (CTD later)
 - Compare and math: EQU, NEQ, GRT, LES, LIM, ADD, SUB, MOV
 - Tags and data types: BOOL, DINT, REAL, TIMER, COUNTER, arrays and UDTs
 - The scan cycle: read inputs, solve logic top to bottom, write outputs
@@ -36,10 +36,13 @@ your rungs in real time. If the boxes fall off the end of the belt, you debug an
 
 ## Status
 
-Milestones 1 to 4 are done. Levels 1 to 3 are playable: each has a brief, step-by-step
-hints, a simulated machine (buttons, switches, lamps, a motor) and an automatic checker
-that explains failures in plain language. The practice bench is a free-play panel. Next
-up: timers, counters and levels 4 to 6.
+Version 1 (the Beginner track) is complete: six playable levels, from a push-button lamp
+to a tank fill station with a simulated liquid level. The engine supports XIC, XIO, OTE,
+OTL, OTU, branches, TON, TOF, CTU and RES. Progress and programs are saved in the
+browser, and there's a getting-started guide and a free-play practice bench.
+
+Play it at https://salazar-co.github.io/Ladder-quest/. Next up: the Intermediate and HMI
+tracks from the build plan.
 
 Built for beginners first: instructions show friendly names ("Is it on?") with the real
 mnemonics (XIC) alongside, and early levels are guided.

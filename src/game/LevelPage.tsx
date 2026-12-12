@@ -3,6 +3,7 @@ import type { Program } from '../engine'
 import { Workbench } from '../editor/Workbench'
 import { checkProgram, type CheckResult } from './checker'
 import type { LevelInfo } from './levels'
+import { loadProgress, markComplete, saveProgram } from './progress'
 
 interface Props {
   level: LevelInfo
@@ -11,13 +12,20 @@ interface Props {
 
 export function LevelPage({ level, next }: Props) {
   const play = level.play!
-  const [program, setProgram] = useState<Program>(play.start)
+  const [program, setProgram] = useState<Program>(() => loadProgress().programs[level.number] ?? play.start)
   const [hintsShown, setHintsShown] = useState(1)
   const [result, setResult] = useState<CheckResult | null>(null)
 
   const change = (p: Program) => {
     setProgram(p)
     setResult(null)
+    saveProgram(level.number, p === play.start ? null : p)
+  }
+
+  const check = () => {
+    const r = checkProgram(program, play.tags, play.tests, play.plant)
+    if (r.passed) markComplete(level.number)
+    setResult(r)
   }
 
   return (
@@ -55,12 +63,13 @@ export function LevelPage({ level, next }: Props) {
         devices={play.devices}
         program={program}
         onProgramChange={change}
+        plant={play.plant}
         actions={
           <>
             <button onClick={() => change(play.start)} title="Throw away your rungs and start over">
               Start over
             </button>
-            <button className="check" onClick={() => setResult(checkProgram(program, play.tags, play.tests))}>
+            <button className="check" onClick={check}>
               ✓ Check my program
             </button>
           </>

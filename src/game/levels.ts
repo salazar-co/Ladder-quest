@@ -1,6 +1,7 @@
 import { rung, type Program } from '../engine'
 import type { LevelTest } from './checker'
-import type { Device, IoTag } from './io'
+import type { Device, IoTag, Plant } from './io'
+import { level4, level5, level6 } from './levelsTimers'
 
 export interface LevelInfo {
   /** 1-based level number */
@@ -24,6 +25,8 @@ export interface LevelPlay {
   tests: LevelTest[]
   /** A program that passes, used to test the level itself. */
   solution: Program
+  /** Simulated machine physics, for levels with sensors (e.g. a tank). */
+  plant?: Plant
 }
 
 const emptyStart: Program = { rungs: [rung()] }
@@ -248,17 +251,20 @@ export const LEVELS: LevelInfo[] = [
     machine: 'Delayed fan',
     goal: 'The fan starts 5 s after the heater and runs 10 s after it stops.',
     teaches: ['On-delay timer (TON)', 'Off-delay timer (TOF)'],
+    play: level4,
   },
   {
     number: 5,
     machine: 'Box counter',
     goal: 'Stop the conveyor after 6 boxes pass the sensor.',
     teaches: ['Count up (CTU)', 'Reset (RES)'],
+    play: level5,
   },
   {
     number: 6,
     machine: 'Tank fill station',
     goal: 'Fill to the high level, mix for 8 s, then drain to low.',
-    teaches: ['Everything so far, together'],
+    teaches: ['Step sequences', 'Everything so far, together'],
+    play: level6,
   },
 ]

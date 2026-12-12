@@ -125,3 +125,9 @@ export function addRung(program: Program, index = program.rungs.length): Program
 export function removeRung(program: Program, index: number): Program {
   return { ...program, rungs: program.rungs.filter((_, i) => i !== index) }
 }
+
+export function setPreset(program: Program, addr: ElementAddr, preset: number | undefined): Program {
+  const el = getElement(program, addr)
+  if (el?.kind !== 'instruction') return program
+  return replaceElement(program, addr, { ...el, preset } satisfies Instruction)
+}

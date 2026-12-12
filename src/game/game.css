@@ -282,3 +282,97 @@ button.link {
 .brief .level-teaches {
   margin-left: 0;
 }
+
+.tank {
+  width: 60px;
+  height: 90px;
+}
+
+.tank-shell {
+  fill: #111827;
+  stroke: #4b5563;
+  stroke-width: 3;
+}
+
+.tank-liquid {
+  fill: #38bdf8;
+  opacity: 0.85;
+}
+
+.tank-mark {
+  stroke: #facc15;
+  stroke-width: 2;
+}
+
+.tank-label {
+  fill: #facc15;
+  font-size: 9px;
+}
+
+.counter-display {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 1.6rem;
+  background: #111827;
+  color: #facc15;
+  border: 3px solid #4b5563;
+  border-radius: 6px;
+  padding: 4px 12px;
+  min-width: 48px;
+  text-align: center;
+}
+
+.level-number.done {
+  background: #166534;
+  color: #bbf7d0;
+}
+
+.progress-note {
+  color: #9ca3af;
+  margin-top: -8px;
+}
+
+.all-done {
+  color: #22c55e;
+  font-weight: 600;
+  align-self: center;
+}
+
+/* Getting started */
+.learn {
+  max-width: 820px;
+  color: #d1d5db;
+}
+
+.learn h3 {
+  color: #e5e7eb;
+  margin-top: 28px;
+}
+
+.learn code {
+  background: #1f2937;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.glossary {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.95rem;
+}
+
+.glossary th,
+.glossary td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid #374151;
+  vertical-align: top;
+}
+
+.glossary td.symbol {
+  font-family: ui-monospace, Menlo, monospace;
+  white-space: pre;
+}
+
+.learn-cta {
+  margin-top: 24px;
+}

@@ -1,20 +1,21 @@
-import type { TagValues } from '../engine'
-import type { ControlState, Device } from './io'
+import { bit, type TagValues } from '../engine'
+import type { ControlState, Device, PlantState } from './io'
 
 interface Props {
   devices: Device[]
   controls: ControlState
   values: TagValues
+  machine: PlantState
   onPress: (tag: string, down: boolean) => void
   onSwitch: (tag: string, on: boolean) => void
 }
 
 /** The machine the program controls: buttons and switches to touch, lamps and motors to watch. */
-export function MachineView({ devices, controls, values, onPress, onSwitch }: Props) {
+export function MachineView({ devices, controls, values, machine, onPress, onSwitch }: Props) {
   return (
     <div className="machine" aria-label="Machine">
       {devices.map((d) => {
-        const on = values[d.tag] ?? false
+        const on = bit(values, d.tag)
         switch (d.kind) {
           case 'pushbutton':
           case 'stopbutton': {
@@ -40,7 +41,7 @@ export function MachineView({ devices, controls, values, onPress, onSwitch }: Pr
             )
           }
           case 'switch': {
-            const pos = controls.switches[d.tag] ?? false
+            const pos = bit(controls.switches, d.tag)
             return (
               <div key={d.tag} className="device">
                 <button
@@ -65,6 +66,35 @@ export function MachineView({ devices, controls, values, onPress, onSwitch }: Pr
                 <span className="device-sub">{on ? 'ON' : 'OFF'}</span>
               </div>
             )
+          case 'tank': {
+            const level = machine[d.tag] ?? 0
+            return (
+              <div key={d.tag} className="device">
+                <svg className="tank" viewBox="0 0 60 90" role="img" aria-label={`${d.label} ${Math.round(level)}% full`}>
+                  <rect x="4" y="4" width="52" height="82" rx="6" className="tank-shell" />
+                  <rect x="6" y={84 - (78 * level) / 100} width="48" height={(78 * level) / 100} className="tank-liquid" />
+                  <line x1="0" x2="10" y1={84 - 78 * 0.9} y2={84 - 78 * 0.9} className="tank-mark" />
+                  <line x1="0" x2="10" y1={84 - 78 * 0.1} y2={84 - 78 * 0.1} className="tank-mark" />
+                  <text x="14" y={87 - 78 * 0.9} className="tank-label">H</text>
+                  <text x="14" y={87 - 78 * 0.1} className="tank-label">L</text>
+                </svg>
+                <span className="device-label">{d.label}</span>
+                <span className="device-sub">{Math.round(level)}% full</span>
+              </div>
+            )
+          }
+          case 'counter': {
+            const acc = Number(values[`${d.tag}.ACC`] ?? 0)
+            return (
+              <div key={d.tag} className="device">
+                <span className="counter-display" role="img" aria-label={`${d.label}: ${acc}`}>
+                  {acc}
+                </span>
+                <span className="device-label">{d.label}</span>
+                <span className="device-sub">counted</span>
+              </div>
+            )
+          }
           case 'motor':
             return (
               <div key={d.tag} className="device">
