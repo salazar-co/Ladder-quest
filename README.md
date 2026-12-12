@@ -36,9 +36,10 @@ your rungs in real time. If the boxes fall off the end of the belt, you debug an
 
 ## Status
 
-Milestones 1 and 2 are done: the app shows the planned levels, and the scan engine in
-`src/engine/` can run ladder programs (XIC, XIO, OTE, OTL, OTU and branches) with a
-power-flow trace. Nothing is playable yet; next up is the ladder editor.
+Milestones 1 to 3 are done. The scan engine in `src/engine/` runs ladder programs
+(XIC, XIO, OTE, OTL, OTU and branches), and the practice bench lets you build rungs in
+the ladder editor (`src/editor/`), run them against push buttons, a switch and lights,
+and watch power flow live. Next up: the machine view and the first three levels.
 
 Built for beginners first: instructions show friendly names ("Is it on?") with the real
 mnemonics (XIC) alongside, and early levels are guided.

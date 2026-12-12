@@ -1,5 +1,5 @@
 .app {
-  max-width: 720px;
+  max-width: 1040px;
   margin: 0 auto;
   padding: 48px 20px;
 }
@@ -63,4 +63,9 @@ h1 {
 .level-teaches {
   font-size: 0.9rem;
   color: #9ca3af;
+}
+
+.intro {
+  color: #d1d5db;
+  max-width: 760px;
 }
