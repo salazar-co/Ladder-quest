@@ -2,6 +2,7 @@ import { rung, type Program, type TagValues } from '../engine'
 import type { LevelTest } from './checker'
 import type { HmiPlay } from '../hmi/types'
 import type { Device, IoTag, Plant } from './io'
+import { stMotor, stOven, stTower, stTraffic, type StPlay } from './levelsAdvanced'
 import { hmiAlarms, hmiConveyor, hmiDiagnose, hmiScreens, hmiTank } from './levelsHmi'
 import { analogTank, batchScale, fixMixer, pumpAlarms, trafficLight } from './levelsIntermediate'
 import { level4, level5, level6 } from './levelsTimers'
@@ -20,9 +21,11 @@ export interface LevelInfo {
   play?: LevelPlay
   /** HMI levels: the program is written and the player builds screens. */
   hmi?: HmiPlay
+  /** Structured text levels: the program is typed, not drawn. */
+  st?: StPlay
 }
 
-export const isPlayable = (level: LevelInfo): boolean => Boolean(level.play || level.hmi)
+export const isPlayable = (level: LevelInfo): boolean => Boolean(level.play || level.hmi || level.st)
 
 export interface LevelPlay {
   /** A short story: what the machine is and what "working" means. */
@@ -365,6 +368,38 @@ export const LEVELS: LevelInfo[] = [
     teaches: ['HMI troubleshooting', 'Command vs feedback', 'Raw vs scaled values'],
     hmi: hmiDiagnose,
   },
+  {
+    track: 'advanced',
+    number: 17,
+    machine: 'Start/stop in structured text',
+    goal: 'Write your first structured text: the fan start/stop circuit.',
+    teaches: ['Statements and :=', 'AND, OR, NOT', 'Seal-in as a formula'],
+    st: stMotor,
+  },
+  {
+    track: 'advanced',
+    number: 18,
+    machine: 'Oven timers in ST',
+    goal: 'Call timers from structured text and build a run-on from an on-delay.',
+    teaches: ['Timer calls (IN, PT)', 'Time literals like T#5s', 'Reading .DN'],
+    st: stOven,
+  },
+  {
+    track: 'advanced',
+    number: 19,
+    machine: 'Water tower in ST',
+    goal: 'Scale an analog input with a formula and control a pump with IF.',
+    teaches: ['Math formulas', 'IF / ELSIF / END_IF', 'Assigning a compare'],
+    st: stTower,
+  },
+  {
+    track: 'advanced',
+    number: 20,
+    machine: 'Traffic light state machine',
+    goal: 'Rebuild the traffic light as a CASE state machine.',
+    teaches: ['CASE state machines', 'Step transitions', 'Timers per state'],
+    st: stTraffic,
+  },
 ]
 
 export const TRACKS: { id: Track; name: string; blurb: string; needs?: Track }[] = [
@@ -376,7 +411,7 @@ export const TRACKS: { id: Track; name: string; blurb: string; needs?: Track }[]
     needs: 'beginner',
   },
   { id: 'hmi', name: 'HMI', blurb: 'Build operator screens on top of your programs, and use them to find faults.', needs: 'beginner' },
-  { id: 'advanced', name: 'Advanced', blurb: 'Beyond ladder: structured text and more.', needs: 'intermediate' },
+  { id: 'advanced', name: 'Advanced', blurb: 'Beyond ladder: structured text, with formulas, IF and CASE state machines.', needs: 'intermediate' },
 ]
 
 /** "Level 3" for beginners, "Intermediate 1" for the other tracks. */

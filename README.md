@@ -51,6 +51,10 @@ the operator screen: push buttons, toggles, indicators, number displays and entr
 limits, bar graphs, trends, alarm banners, screen navigation and Maintenance-only security.
 The last level is fixing a badly built screen from operator complaints.
 
+The Advanced track has four structured text levels with a small ST interpreter (assignments,
+IF/ELSIF, CASE, math, timer and counter calls, T#5s literals) and friendly line-numbered errors.
+The levels revisit earlier machines so you can compare ladder and ST side by side.
+
 Play it at https://salazar-co.github.io/Ladder-quest/.
 
 Built for beginners first: instructions show friendly names ("Is it on?") with the real
