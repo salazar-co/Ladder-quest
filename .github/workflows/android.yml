@@ -1,0 +1,62 @@
+name: Android APK
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The Capacitor CLI needs Node 24 or newer.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      # ubuntu-latest ships the Android SDK with licenses accepted; Gradle
+      # downloads any missing platform or build tools on its own.
+      - uses: gradle/actions/setup-gradle@v4
+
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+
+      - name: Build APK
+        working-directory: android
+        run: ./gradlew assembleDebug -PversionCode=${{ github.run_number }}
+
+      - name: Name the APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk ladder-quest.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ladder-quest-apk
+          path: ladder-quest.apk
+
+      # Every merge to main replaces the "Android app" release, so the
+      # newest APK is always at the same download link.
+      - name: Publish to the Android release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android-latest --yes --cleanup-tag || true
+          gh release create android-latest ladder-quest.apk \
+            --title "Android app (latest)" \
+            --notes "Latest Ladder Quest APK, built from ${GITHUB_SHA::7}. Open this page on your phone and tap ladder-quest.apk to install." \
+            --latest

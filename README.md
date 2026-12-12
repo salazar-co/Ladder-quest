@@ -74,6 +74,36 @@ npm run build   # type-check and build to dist/
 
 Pushes to `main` deploy to GitHub Pages through `.github/workflows/deploy.yml`.
 
+## Android app
+
+The `android/` folder is a [Capacitor](https://capacitorjs.com/) wrapper that ships the
+same build as an installable APK. The game runs fully offline in the app, and progress is
+saved on the phone.
+
+`.github/workflows/android.yml` builds the APK on every pull request (download it from the
+run's **Artifacts**) and, on every push to `main`, publishes it to the
+[Android app (latest)](https://github.com/salazar-co/Ladder-quest/releases/tag/android-latest)
+release.
+
+To install: open that release page on your Android phone, tap `ladder-quest.apk`, and allow
+installs from your browser when Android asks. Newer APKs install over older ones and keep
+your progress, because every build is signed with the same sideload key in
+`android/app/sideload.keystore`. That key is only for sideloading and is not meant for the
+Play Store.
+
+To build locally you need Node.js 24 or newer, JDK 21 and the Android SDK:
+
+```sh
+npm run android:sync          # build the web app and copy it into android/
+cd android && ./gradlew assembleDebug
+```
+
+To regenerate the app icon and splash screen from `assets/logo.png`:
+
+```sh
+npx capacitor-assets generate --android --iconBackgroundColor '#1f2937' --splashBackgroundColor '#111827'
+```
+
 ## Tech stack
 
 TypeScript, React, Vite, Vitest, SVG for machine graphics, and GitHub Pages for hosting.
