@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react'
 import { FRIENDLY_NAMES, OUTPUT_OPS, type BitOp, type Element, type Instruction, type Program, type TagValues } from '../engine'
 import type { PowerTrace } from '../engine'
-import type { BenchTag } from './bench'
+import type { IoTag } from '../game/io'
 import { SYMBOLS } from './symbols'
 import { sameElement, traceKey, type ElementAddr, type SeriesAddr } from './model'
 
 export interface LadderProps {
   program: Program
-  tags: BenchTag[]
+  tags: IoTag[]
   values: TagValues
   /** Power trace from the last scan; null when the program isn't running. */
   trace: PowerTrace | null

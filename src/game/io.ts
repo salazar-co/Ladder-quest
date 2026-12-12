@@ -1,0 +1,46 @@
+import type { TagDefinition, TagValues } from '../engine'
+
+export type IoKind = 'input' | 'output' | 'internal'
+
+/** A tag plus how it connects to the (simulated) outside world. */
+export interface IoTag extends TagDefinition {
+  io: IoKind
+  /** Input only: a push button (on while held) rather than a switch. */
+  momentary?: boolean
+  /** Input only: the contact is closed (ON) when the button is NOT pressed. */
+  normallyClosed?: boolean
+}
+
+/** What the player can see and touch on a machine. */
+export type DeviceKind = 'pushbutton' | 'stopbutton' | 'switch' | 'lamp' | 'motor'
+
+export interface Device {
+  tag: string
+  kind: DeviceKind
+  label: string
+  /** Lamp colour. */
+  color?: 'green' | 'red' | 'amber'
+}
+
+/** State of the physical controls: buttons being held, switch positions. */
+export interface ControlState {
+  held: ReadonlySet<string>
+  switches: TagValues
+}
+
+export const NO_CONTROLS: ControlState = { held: new Set(), switches: {} }
+
+/** Input image the controller reads, from the state of the controls. */
+export function inputsFrom(tags: IoTag[], controls: ControlState): TagValues {
+  const inputs: TagValues = {}
+  for (const tag of tags) {
+    if (tag.io !== 'input') continue
+    if (tag.momentary) {
+      const pressed = controls.held.has(tag.name)
+      inputs[tag.name] = tag.normallyClosed ? !pressed : pressed
+    } else {
+      inputs[tag.name] = controls.switches[tag.name] ?? false
+    }
+  }
+  return inputs
+}

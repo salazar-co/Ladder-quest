@@ -287,16 +287,27 @@
 
 .controls {
   display: grid;
-  grid-template-columns: 1fr 2fr;
+  grid-template-columns: 1fr 1fr;
   gap: 12px;
   margin-top: 12px;
 }
 
 .run {
-  grid-column: 1 / -1;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+  margin-top: 12px;
+}
+
+.run-spacer {
+  flex: 1;
+}
+
+.panel-note {
+  color: #9ca3af;
+  font-size: 0.85rem;
+  margin: 8px 0 0;
 }
 
 .status {
@@ -318,35 +329,6 @@
 .panel h3 {
   margin: 0 0 8px;
   font-size: 0.95rem;
-}
-
-.pb {
-  display: grid;
-  width: 100%;
-  margin-bottom: 8px;
-  text-align: left;
-  user-select: none;
-  touch-action: none;
-}
-
-.pb small {
-  color: #9ca3af;
-}
-
-.pb.held {
-  background: #14532d !important;
-  border-color: var(--power) !important;
-}
-
-.pb.stop.held {
-  background: #7f1d1d !important;
-  border-color: #f87171 !important;
-}
-
-.switch {
-  display: flex;
-  gap: 8px;
-  align-items: center;
 }
 
 .tags {
@@ -383,11 +365,6 @@
 .lamp.on {
   background: var(--power);
   box-shadow: 0 0 8px var(--power);
-}
-
-.lamp.red.on {
-  background: #ef4444;
-  box-shadow: 0 0 8px #ef4444;
 }
 
 @media (max-width: 720px) {

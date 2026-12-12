@@ -36,10 +36,10 @@ your rungs in real time. If the boxes fall off the end of the belt, you debug an
 
 ## Status
 
-Milestones 1 to 3 are done. The scan engine in `src/engine/` runs ladder programs
-(XIC, XIO, OTE, OTL, OTU and branches), and the practice bench lets you build rungs in
-the ladder editor (`src/editor/`), run them against push buttons, a switch and lights,
-and watch power flow live. Next up: the machine view and the first three levels.
+Milestones 1 to 4 are done. Levels 1 to 3 are playable: each has a brief, step-by-step
+hints, a simulated machine (buttons, switches, lamps, a motor) and an automatic checker
+that explains failures in plain language. The practice bench is a free-play panel. Next
+up: timers, counters and levels 4 to 6.
 
 Built for beginners first: instructions show friendly names ("Is it on?") with the real
 mnemonics (XIC) alongside, and early levels are guided.
