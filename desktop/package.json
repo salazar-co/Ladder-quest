@@ -1,0 +1,64 @@
+{
+  "name": "ladder-quest",
+  "productName": "Ladder Quest",
+  "version": "1.0.0",
+  "description": "Learn and practice PLC ladder logic",
+  "homepage": "https://github.com/salazar-co/Ladder-quest",
+  "author": "Ladder Quest <noreply@github.com>",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "copy-web": "node copy-web.cjs",
+    "start": "npm run copy-web && electron .",
+    "dist": "npm run copy-web && electron-builder --linux AppImage pacman"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "io.github.salazarco.ladderquest",
+    "productName": "Ladder Quest",
+    "files": [
+      "main.cjs",
+      "build/icon.png",
+      "web/**/*"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Education",
+      "artifactName": "ladder-quest-${version}-${arch}.${ext}",
+      "desktop": {
+        "entry": {
+          "Name": "Ladder Quest",
+          "StartupWMClass": "Ladder Quest",
+          "Keywords": "PLC;ladder;logic;automation;"
+        }
+      },
+      "executableName": "ladder-quest"
+    },
+    "appImage": {
+      "artifactName": "ladder-quest.AppImage"
+    },
+    "pacman": {
+      "artifactName": "ladder-quest-${arch}.pkg.tar.xz",
+      "depends": [
+        "gtk3",
+        "nss",
+        "alsa-lib",
+        "libxss",
+        "libnotify",
+        "xdg-utils"
+      ],
+      "fpm": [
+        "--description",
+        "Learn and practice PLC ladder logic"
+      ]
+    },
+    "publish": []
+  }
+}

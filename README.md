@@ -136,6 +136,39 @@ To regenerate the app icon and splash screen from `assets/logo.png`:
 npx capacitor-assets generate --android --iconBackgroundColor '#1f2937' --splashBackgroundColor '#111827'
 ```
 
+## Linux desktop app (CachyOS, Arch and others)
+
+The `desktop/` folder is an [Electron](https://www.electronjs.org/) wrapper that opens the
+same build in its own window, with an app-menu entry and icon. It runs offline and keeps
+your progress between launches (separately from the website and the phone app).
+
+`.github/workflows/linux.yml` builds it on every pull request (download it from the run's
+**Artifacts**) and, on every push to `main`, publishes it to the
+[Linux app (latest)](https://github.com/salazar-co/Ladder-quest/releases/tag/linux-latest)
+release.
+
+To install on CachyOS or any Arch-based system, download `ladder-quest-x86_64.pkg.tar.xz`
+from that release and run:
+
+```sh
+sudo pacman -U ~/Downloads/ladder-quest-x86_64.pkg.tar.xz
+```
+
+Ladder Quest then shows up in your app menu (and `ladder-quest` works in a terminal).
+Install a newer package the same way to update; `sudo pacman -R ladder-quest` removes it.
+
+On other distros, download `ladder-quest.AppImage`, make it executable
+(`chmod +x ladder-quest.AppImage`) and double-click it.
+
+To build locally (Debian/Ubuntu also need `libarchive-tools` for the Arch package):
+
+```sh
+npm run build                 # build the web app into dist/
+cd desktop && npm ci
+npm start                     # run it in a window
+npm run dist                  # build the AppImage and Arch package into desktop/release/
+```
+
 ## Tech stack
 
 TypeScript, React, Vite, Vitest, SVG for machine graphics, and GitHub Pages for hosting.

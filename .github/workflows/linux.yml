@@ -1,0 +1,68 @@
+name: Linux app
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      # bsdtar is needed to build the Arch (pacman) package.
+      - run: sudo apt-get update && sudo apt-get install -y libarchive-tools
+
+      - run: npm ci
+      - run: npm run build
+      - run: npm ci
+        working-directory: desktop
+
+      # The run number goes in the version so each new package counts as
+      # an upgrade for pacman.
+      - name: Build AppImage and Arch package
+        working-directory: desktop
+        run: npm run dist -- -c.extraMetadata.version=1.0.${{ github.run_number }}
+
+      - name: Name the files
+        run: |
+          mkdir out
+          cp desktop/release/ladder-quest.AppImage out/ladder-quest.AppImage
+          cp desktop/release/ladder-quest-x64.pkg.tar.xz out/ladder-quest-x86_64.pkg.tar.xz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ladder-quest-linux
+          path: out/*
+
+      # Every merge to main replaces the "Linux app" release, so the newest
+      # build is always at the same download link.
+      - name: Publish to the Linux release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete linux-latest --yes --cleanup-tag || true
+          gh release create linux-latest out/ladder-quest.AppImage out/ladder-quest-x86_64.pkg.tar.xz \
+            --title "Linux app (latest)" \
+            --notes "Latest Ladder Quest desktop app for Linux, built from ${GITHUB_SHA::7}.
+
+          **CachyOS / Arch:** download ladder-quest-x86_64.pkg.tar.xz, then run \`sudo pacman -U ~/Downloads/ladder-quest-x86_64.pkg.tar.xz\`. Ladder Quest then shows up in your app menu.
+
+          **Any Linux:** download ladder-quest.AppImage, run \`chmod +x ~/Downloads/ladder-quest.AppImage\`, then double-click it." \
+            --latest=false
