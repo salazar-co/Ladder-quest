@@ -396,7 +396,7 @@ function BoxView(props: SeriesProps & { addr: ElementAddr; ins: Instruction; pow
             const live = value && !isLiteralText(value) && trace ? values[value] : undefined
             const listId = `lx-numeric-${spec.dest ? 'dest' : 'src'}`
             return (
-              <label key={i} className={`lx-row operand${value.trim() ? '' : ' missing'}`} onClick={stop}>
+              <label key={i} className={`lx-row lx-operand-row${value.trim() ? '' : ' missing'}`} onClick={stop}>
                 <span className="lx-row-name">{ROW_NAMES[ins.op]?.[i] ?? spec.label}</span>
                 <span className="lx-operand">
                   <input
