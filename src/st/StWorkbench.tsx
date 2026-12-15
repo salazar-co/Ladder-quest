@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { SCAN_TIME_MS, bit, type TagValues } from '../engine'
+import { useRef, type ReactNode } from 'react'
+import { bit, type TagValues } from '../engine'
+import { setEditorPrefs, useEditorPrefs } from '../editor/editorStyle'
 import { tagValueText } from '../editor/tagText'
-import { inputsFrom, type ControlState, type Device, type IoTag, type Plant, type PlantState } from '../game/io'
+import type { Device, IoTag, Plant } from '../game/io'
 import { MachineView } from '../game/MachineView'
-import { runSt, tryCompile } from './st'
+import { StProWorkbench } from './StProWorkbench'
+import { useStBench } from './useStBench'
 
-interface Props {
+export interface StWorkbenchProps {
   tags: IoTag[]
   devices: Device[]
   code: string
@@ -15,43 +17,16 @@ interface Props {
   actions?: ReactNode
 }
 
-/** Structured text editor + simulated machine + run controls. */
-export function StWorkbench({ tags, devices, code, onCodeChange, plant, initial, actions }: Props) {
-  const [values, setValues] = useState<TagValues>(() => ({ ...initial }))
-  const [machine, setMachine] = useState<PlantState>(plant?.initial ?? {})
-  const [running, setRunning] = useState(false)
-  const [controls, setControls] = useState<ControlState>({ held: new Set(), switches: {} })
+/** Structured text editor + simulated machine + run controls, in the style the player picked. */
+export function StWorkbench(props: StWorkbenchProps) {
+  const { style } = useEditorPrefs()
+  return style === 'pro' ? <StProWorkbench {...props} /> : <StFriendlyWorkbench {...props} />
+}
+
+function StFriendlyWorkbench(props: StWorkbenchProps) {
+  const { devices, code, onCodeChange, tags, actions } = props
+  const { values, machine, controls, compiled, isRunning, setRunning, doScan, reset, press, flip } = useStBench(props)
   const gutter = useRef<HTMLDivElement>(null)
-
-  const compiled = useMemo(() => tryCompile(code, tags), [code, tags])
-  const inputs = useMemo(() => inputsFrom(tags, controls), [tags, controls])
-  const isRunning = running && !!compiled.program
-
-  const live = useRef({ compiled, inputs, values, machine })
-  useEffect(() => {
-    live.current = { compiled, inputs, values, machine }
-  }, [compiled, inputs, values, machine])
-
-  const doScan = () => {
-    const { compiled, inputs, values, machine } = live.current
-    if (!compiled.program) return
-    const sensors = plant?.sensors(machine) ?? {}
-    const next = runSt(compiled.program, tags, values, { ...inputs, ...sensors }, SCAN_TIME_MS)
-    const nextMachine = plant ? plant.step(machine, next, SCAN_TIME_MS) : machine
-    live.current.values = next
-    live.current.machine = nextMachine
-    setValues(next)
-    setMachine(nextMachine)
-  }
-  const scanRef = useRef(doScan)
-  useEffect(() => {
-    scanRef.current = doScan
-  })
-  useEffect(() => {
-    if (!isRunning) return
-    const id = setInterval(() => scanRef.current(), SCAN_TIME_MS)
-    return () => clearInterval(id)
-  }, [isRunning])
 
   const lines = code.split('\n').length
 
@@ -100,17 +75,16 @@ export function StWorkbench({ tags, devices, code, onCodeChange, plant, initial,
           Step one scan
         </button>
         <button
-          onClick={() => {
-            setRunning(false)
-            setValues({ ...initial })
-            setMachine(plant?.initial ?? {})
-          }}
+          onClick={reset}
           title="Stop, set every tag back to OFF and reset the machine"
         >
           Reset
         </button>
         <span className={`status${isRunning ? ' on' : ''}`}>{isRunning ? 'Running' : 'Stopped'}</span>
         <span className="run-spacer" />
+        <button onClick={() => setEditorPrefs({ style: 'pro' })} title="Switch to the pro editor, laid out like Studio 5000 Logix Designer">
+          Pro editor
+        </button>
         {actions}
       </div>
 
@@ -122,15 +96,8 @@ export function StWorkbench({ tags, devices, code, onCodeChange, plant, initial,
             controls={controls}
             values={values}
             machine={machine}
-            onPress={(name, down) =>
-              setControls((prev) => {
-                const held = new Set(prev.held)
-                if (down) held.add(name)
-                else held.delete(name)
-                return { ...prev, held }
-              })
-            }
-            onSwitch={(name, on) => setControls((prev) => ({ ...prev, switches: { ...prev.switches, [name]: on } }))}
+            onPress={press}
+            onSwitch={flip}
           />
           {!isRunning && <p className="panel-note">Press Run so the controller reads the inputs and drives the outputs.</p>}
         </div>

@@ -92,3 +92,14 @@ describe('structured text', () => {
     expect(err('Motor(IN := TRUE);')).toContain('Only timers and counters can be called')
   })
 })
+
+describe('module addresses in ST', () => {
+  it('reads Local:1:I.Data.0 as the alias tag that uses it', () => {
+    const tags: IoTag[] = [
+      { name: 'Start_PB', type: 'BOOL', io: 'input' },
+      { name: 'Motor', type: 'BOOL', io: 'output' },
+    ]
+    const program = compile('Local:2:O.Data.0 := Local:1:I.Data.0;', tags)
+    expect(runSt(program, tags, {}, { Start_PB: true }, 100).Motor).toBe(true)
+  })
+})

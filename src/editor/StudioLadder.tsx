@@ -28,6 +28,8 @@ export interface StudioLadderProps {
   selectedRung: number | null
   problemRungs: Set<number>
   friendlyNames: boolean
+  /** Module address of each I/O alias tag, shown under the tag like <Local:1:I.Data.0>. */
+  aliases: Map<string, string>
   /** Rung whose text editor is open. */
   textRung: number | null
   commentRung: number | null
@@ -311,6 +313,7 @@ function InstructionView(props: SeriesProps & { addr: ElementAddr; ins: Instruct
     >
       <div className="lx-desc">{desc ?? ''}</div>
       <TagPicker value={ins.tag} choices={tagChoices(ins.op, props.tags)} onChange={(t) => props.onSetTag(addr, t)} />
+      <div className="lx-alias">{props.aliases.has(ins.tag) ? `<${props.aliases.get(ins.tag)}>` : ''}</div>
       <Glyph op={ins.op} lit={lit} />
       {props.friendlyNames && <div className="lx-friendly">{FRIENDLY_NAMES[ins.op]}</div>}
     </div>
