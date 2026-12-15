@@ -34,6 +34,20 @@ your rungs in real time. If the boxes fall off the end of the belt, you debug an
 4. **Check**: automated test cases score the program (correctness, rung count, scan safety).
 5. **Unlock**: new instructions and harder machines.
 
+## Two ladder editors
+
+- **Pro editor** (the default) is laid out like the Logix-style tools used on the job: a
+  white ladder sheet with rung numbers and an (End) rung, tag names and descriptions above
+  contacts, box instructions (TON shows Timer / Preset / Accum with EN and DN), an
+  instruction toolbar with Favorites, Bit, Timer/Counter, Compare and Compute/Math tabs, a
+  controller organizer, Rem Run / Rem Prog mode, an Errors pane and a Monitor Tags grid
+  with expandable timers and counters. Select a rung or an instruction and click a toolbar
+  instruction to add it after the selection. Double-click a rung number to type the rung
+  as text, e.g. `XIC(Start)[XIO(Stop),XIC(Run)]OTE(Motor);` or
+  `BST XIC A NXB XIC B BND OTE Motor`. Del deletes the selection. Timer presets are in ms.
+- **Beginner editor** has big buttons with friendly names ("Is it on?"). Switch with the
+  button in the editor's title bar; the choice is remembered.
+
 ## Status
 
 Version 1 (the Beginner track) is complete: six playable levels, from a push-button lamp
