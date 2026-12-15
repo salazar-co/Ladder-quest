@@ -647,9 +647,9 @@ a.lx-node:hover {
   background: #fff;
 }
 
-.lx-ins.missing .lx-tag,
-.lx-row.missing .lx-tag,
-.lx-row.missing input {
+.bench.lx .lx-window .lx-ins.missing .lx-tag,
+.bench.lx .lx-window .lx-row.missing .lx-tag,
+.bench.lx .lx-window .lx-row.missing input {
   color: var(--lx-error) !important;
   font-weight: 700;
   border-color: #e3a3a3;
@@ -764,6 +764,12 @@ a.lx-node:hover {
   text-align: left;
   text-align-last: left;
   border-color: #d7dbe0;
+}
+
+.bench.lx .lx-window .lx-row input,
+.bench.lx .lx-window .lx-row .lx-tag {
+  color: var(--lx-text);
+  background: #fff;
 }
 
 .lx-row input {
