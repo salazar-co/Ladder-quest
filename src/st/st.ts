@@ -6,6 +6,7 @@
  * time literals (T#5s, T#500ms), comments, tag members (Timer.DN), and timer
  * and counter calls: My_Timer(IN := cond, PT := T#5s); My_Count(CU := x, PV := 6, R := y);
  */
+import { aliasMap } from '../editor/ioMap'
 import type { TagValues } from '../engine'
 import type { IoTag } from '../game/io'
 
@@ -253,8 +254,19 @@ export interface StProgram {
   statements: Stmt[]
 }
 
+/**
+ * Module addresses can be used in place of their alias tags, as in
+ * `Motor := Local:1:I.Data.0;`. Swap them for the alias names before lexing.
+ */
+export function resolveStAddresses(src: string, tags: IoTag[]): string {
+  const byAddress = new Map([...aliasMap(tags)].map(([name, addr]) => [addr.toLowerCase(), name]))
+  if (byAddress.size === 0) return src
+  return src.replace(/Local:\d+:[IO]\.(?:Data\.\d+|Ch\d+Data)\b/gi, (m) => byAddress.get(m.toLowerCase()) ?? m)
+}
+
 /** Parses and checks ST code against the level's tags. Throws StError with a line number. */
 export function compile(src: string, tags: IoTag[]): StProgram {
+  src = resolveStAddresses(src, tags)
   const statements = parse(lex(src))
   const byName = new Map(tags.map((t) => [t.name.toLowerCase(), t]))
   const tagOf = (name: string, line: number) => {

@@ -45,6 +45,15 @@ your rungs in real time. If the boxes fall off the end of the belt, you debug an
   instruction to add it after the selection. Double-click a rung number to type the rung
   as text, e.g. `XIC(Start)[XIO(Stop),XIC(Run)]OTE(Motor);` or
   `BST XIC A NXB XIC B BND OTE Motor`. Del deletes the selection. Timer presets are in ms.
+- **I/O like a real chassis**: every input and output tag is an alias for a point on a
+  simulated module (digital in slot 1, digital out slot 2, analog in slot 3, analog out
+  slot 4), so `Start_PB` is also `Local:1:I.Data.0`. The I/O Configuration tree shows the
+  modules with live point lights, contacts show `<Local:1:I.Data.0>` under the tag, the
+  tag monitor has an Alias For column and module tags, and you can type addresses in
+  rung text or structured text.
+- **Pro structured text editor** for the Advanced track: same window, coloured keywords,
+  comments and tags, line numbers, Language Elements snippets, comment/indent tools,
+  Ln/Col and an Errors pane.
 - **Beginner editor** has big buttons with friendly names ("Is it on?"). Switch with the
   button in the editor's title bar; the choice is remembered.
 

@@ -1,8 +1,9 @@
-import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
-import { FRIENDLY_NAMES, OPERANDS, PRESET_OPS, STATUS_BITS, bit, type Instruction, type Op, type Program, type TagValues } from '../engine'
-import type { IoTag } from '../game/io'
-import { MachineView } from '../game/MachineView'
-import { setEditorPrefs, useEditorPrefs } from './editorStyle'
+import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import { FRIENDLY_NAMES, OPERANDS, PRESET_OPS, type Instruction, type Op, type Program } from '../engine'
+import { useEditorPrefs } from './editorStyle'
+import { resolveAddresses, aliasMap } from './ioMap'
+import { ControllerStatus, ErrorsPane, Organizer, ProBottom, ProTitleBar, StatusBar } from './ProChrome'
+import { modeChangeError } from './proMode'
 import {
   addBranchPath,
   addRung,
@@ -23,7 +24,6 @@ import { TOOL_GROUPS, availableTools, type Tool, type ToolGroup } from './palett
 import { BOX_TITLES } from './boxText'
 import { Glyph, OperandLists, StudioLadder } from './StudioLadder'
 import { useBench, type WorkbenchProps } from './useBench'
-import './studio.css'
 
 type Tab = 'Favorites' | ToolGroup
 const FAVORITES: Op[] = ['XIC', 'XIO', 'OTE', 'OTL', 'OTU', 'TON', 'TOF', 'CTU', 'RES', 'MOV', 'GRT', 'EQU']
@@ -120,12 +120,9 @@ export function StudioWorkbench(props: WorkbenchProps) {
   }
 
   const setMode = (run: boolean) => {
-    if (run && !canRun) {
-      setModeError(`Can't go to Run mode: the routine has ${problems.length} error${problems.length === 1 ? '' : 's'}. Fix them first.`)
-      return
-    }
-    setModeError(null)
-    setRunning(run)
+    const err = modeChangeError(run, canRun, problems.length)
+    setModeError(err)
+    if (!err) setRunning(run)
   }
 
   const hint = placing
@@ -139,55 +136,17 @@ export function StudioWorkbench(props: WorkbenchProps) {
   return (
     <div className="bench lx">
       <div className="lx-window">
-        <div className="lx-titlebar">
-          <span className="lx-title-icon" aria-hidden />
-          Ladder Quest Logix · MainProgram - MainRoutine{isRunning ? '' : '*'}
-          <span className="lx-title-spacer" />
-          <label className="lx-check" title="Show the beginner name under each instruction">
-            <input type="checkbox" checked={prefs.friendlyNames} onChange={(e) => setEditorPrefs({ friendlyNames: e.target.checked })} />
-            Beginner labels
-          </label>
-          <button className="lx-flat" onClick={() => setEditorPrefs({ style: 'friendly' })} title="Go back to the big-button beginner editor">
-            Beginner editor
-          </button>
-        </div>
+        <ProTitleBar routine="MainRoutine" dirty={!isRunning} />
 
         <div className="lx-top">
-          <div className="lx-ctrl">
-            <div className={`lx-mode${isRunning ? ' run' : ''}`}>
-              <select
-                value={isRunning ? 'run' : 'prog'}
-                aria-label="Controller mode"
-                onChange={(e) => setMode(e.target.value === 'run')}
-              >
-                <option value="prog">Rem Prog</option>
-                <option value="run">Rem Run</option>
-              </select>
-              <span>{isRunning ? 'Run Mode' : 'Program Mode'}</span>
-            </div>
-            <div className="lx-leds">
-              <Led label="RUN" on={isRunning} />
-              <Led label="OK" on />
-              <Led label="BAT" on />
-              <Led label="I/O" on={isRunning} />
-            </div>
-            <div className="lx-ctrl-lines">
-              <span>No Forces</span>
-              <span>{problems.length ? `${problems.length} Error${problems.length === 1 ? '' : 's'}` : 'No Errors'}</span>
-              <span className="lx-ctrl-path">Path: SIM\Backplane\0</span>
-            </div>
-            <div className="lx-ctrl-buttons">
-              <button onClick={() => setMode(!isRunning)} className={isRunning ? 'lx-stop' : 'lx-run'} title="Switch between Run and Program mode">
-                {isRunning ? '■ Program' : '▶ Run'}
-              </button>
-              <button disabled={!canRun || isRunning} onClick={doScan} title="Run exactly one scan, then stop">
-                Step scan
-              </button>
-              <button onClick={bench.reset} title="Go to Program mode, set every tag back to its start value and reset the machine">
-                Reset
-              </button>
-            </div>
-          </div>
+          <ControllerStatus
+            isRunning={isRunning}
+            errorCount={problems.length}
+            canRun={canRun}
+            onMode={setMode}
+            onStep={doScan}
+            onReset={bench.reset}
+          />
 
           <div className="lx-toolbar">
             <div className="lx-tools" role="toolbar" aria-label="Instructions">
@@ -227,7 +186,7 @@ export function StudioWorkbench(props: WorkbenchProps) {
         </div>
 
         <div className="lx-body">
-          <Organizer tags={tags} devicesCount={devices.length} />
+          <Organizer tags={tags} values={values} routine="MainRoutine" kind="ladder" />
           <section className="lx-routine">
             <div className="lx-doc-tabs">
               <span className="lx-doc-tab active">MainProgram - MainRoutine</span>
@@ -243,6 +202,7 @@ export function StudioWorkbench(props: WorkbenchProps) {
               selectedRung={selected ? null : selectedRung}
               problemRungs={new Set(problems.map((p) => p.rung))}
               friendlyNames={prefs.friendlyNames}
+              aliases={aliasMap(tags)}
               textRung={textRung}
               commentRung={commentRung}
               onKeyDown={onKeyDown}
@@ -259,7 +219,7 @@ export function StudioWorkbench(props: WorkbenchProps) {
               onOpenText={setTextRung}
               onOpenComment={setCommentRung}
               onSetRungText={(r, els) => {
-                onProgramChange(replaceRungElements(program, r, els))
+                onProgramChange(replaceRungElements(program, r, resolveAddresses(els, tags)))
                 setTextRung(null)
                 setSelected(null)
                 setSelectedRung(r)
@@ -284,58 +244,31 @@ export function StudioWorkbench(props: WorkbenchProps) {
           </section>
         </div>
 
-        <div className={`lx-errors${problems.length || modeError ? ' bad' : ''}`} aria-live="polite">
-          <div className="lx-pane-title">Errors</div>
-          {modeError && <div className="lx-error-line">{modeError}</div>}
-          {problems.length === 0 ? (
-            <div className="lx-ok-line">Verify: MainRoutine — 0 errors, 0 warnings. Ready to go to Run mode.</div>
-          ) : (
-            problems.map((p, i) => (
-              <button
-                key={i}
-                className="lx-error-line"
-                onClick={() => {
-                  setSelected(null)
-                  setSelectedRung(p.rung)
-                }}
-              >
-                Error: {p.message}
-              </button>
-            ))
-          )}
-        </div>
+        <ErrorsPane
+          modeError={modeError}
+          okText="Verify: MainRoutine — 0 errors, 0 warnings. Ready to go to Run mode."
+          errors={problems.map((p) => ({
+            text: `Error: ${p.message}`,
+            onClick: () => {
+              setSelected(null)
+              setSelectedRung(p.rung)
+            },
+          }))}
+        />
 
-        <div className="lx-statusbar">
-          <span>{hint}</span>
-          <span className="lx-title-spacer" />
-          <span>{currentRung !== null ? `Rung ${currentRung} of ${program.rungs.length}` : `${program.rungs.length} rungs`}</span>
-          <span>{isRunning ? 'Online · Run' : 'Online · Program'}</span>
-        </div>
+        <StatusBar
+          hint={hint}
+          right={[
+            currentRung !== null ? `Rung ${currentRung} of ${program.rungs.length}` : `${program.rungs.length} rungs`,
+            isRunning ? 'Online · Run' : 'Online · Program',
+          ]}
+        />
       </div>
 
-      <div className="lx-bottom">
-        <div className="lx-panel" id="lx-tags">
-          <div className="lx-pane-title">Monitor Tags · Controller Tags</div>
-          <TagMonitor tags={tags} values={values} />
-        </div>
-        <div className="panel lx-machine">
-          <h3>Machine</h3>
-          <MachineView devices={devices} controls={controls} values={values} machine={machine} onPress={press} onSwitch={flip} />
-          {!isRunning && <p className="panel-note">Switch the controller to Rem Run so it reads the inputs and drives the outputs.</p>}
-        </div>
-      </div>
+      <ProBottom tags={tags} values={values} devices={devices} controls={controls} machine={machine} isRunning={isRunning} onPress={press} onSwitch={flip} />
 
       {actions && <div className="run lx-actions">{actions}</div>}
     </div>
-  )
-}
-
-function Led({ label, on }: { label: string; on: boolean }) {
-  return (
-    <span className="lx-led">
-      <span className={`lx-led-dot${on ? ' on' : ''}`} aria-hidden />
-      {label}
-    </span>
   )
 }
 
@@ -362,174 +295,4 @@ function InstrButton({ tool, active, onClick }: { tool: Tool; active: boolean; o
       <span className="lx-tool-label">{tool.op}</span>
     </button>
   )
-}
-
-function Organizer({ tags, devicesCount }: { tags: IoTag[]; devicesCount: number }) {
-  const inputs = tags.filter((t) => t.io === 'input').length
-  const outputs = tags.filter((t) => t.io === 'output').length
-  return (
-    <nav className="lx-organizer" aria-label="Controller organizer">
-      <div className="lx-pane-title">Controller Organizer</div>
-      <ul>
-        <li className="open">
-          <span className="lx-node lx-ico-folder">Controller LadderQuest</span>
-          <ul>
-            <li>
-              <a className="lx-node lx-ico-tags" href="#lx-tags" onClick={(e) => scrollTo(e, 'lx-tags')}>
-                Controller Tags ({tags.length})
-              </a>
-            </li>
-            <li>
-              <span className="lx-node lx-ico-folder">Controller Fault Handler</span>
-            </li>
-            <li>
-              <span className="lx-node lx-ico-folder">Power-Up Handler</span>
-            </li>
-          </ul>
-        </li>
-        <li className="open">
-          <span className="lx-node lx-ico-folder">Tasks</span>
-          <ul>
-            <li className="open">
-              <span className="lx-node lx-ico-task">MainTask</span>
-              <ul>
-                <li className="open">
-                  <span className="lx-node lx-ico-program">MainProgram</span>
-                  <ul>
-                    <li>
-                      <span className="lx-node lx-ico-tags">Parameters and Local Tags</span>
-                    </li>
-                    <li>
-                      <span className="lx-node lx-ico-routine current">MainRoutine</span>
-                    </li>
-                  </ul>
-                </li>
-              </ul>
-            </li>
-          </ul>
-        </li>
-        <li className="open">
-          <span className="lx-node lx-ico-folder">I/O Configuration</span>
-          <ul>
-            <li>
-              <span className="lx-node lx-ico-module">[1] Sim Input ({inputs} pts)</span>
-            </li>
-            <li>
-              <span className="lx-node lx-ico-module">[2] Sim Output ({outputs} pts)</span>
-            </li>
-            <li>
-              <span className="lx-node lx-ico-module">Machine ({devicesCount} devices)</span>
-            </li>
-          </ul>
-        </li>
-      </ul>
-    </nav>
-  )
-}
-
-function scrollTo(e: MouseEvent, id: string) {
-  e.preventDefault()
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-}
-
-const usage = (t: IoTag) => (t.io === 'input' ? 'Input' : t.io === 'output' ? 'Output' : 'Local')
-
-function monitorValue(t: IoTag, values: TagValues): string {
-  if (t.type === 'BOOL') return bit(values, t.name) ? '1' : '0'
-  if (t.type === 'DINT') return String(Math.round(Number(values[t.name] ?? 0)))
-  if (t.type === 'REAL') return Number(values[t.name] ?? 0).toFixed(3)
-  return '{...}'
-}
-
-/** Tag monitor grid: name, value, style, data type, usage and description. Timers and counters expand. */
-function TagMonitor({ tags, values }: { tags: IoTag[]; values: TagValues }) {
-  const [open, setOpen] = useState<Set<string>>(new Set())
-  const toggle = (name: string) =>
-    setOpen((prev) => {
-      const next = new Set(prev)
-      if (next.has(name)) next.delete(name)
-      else next.add(name)
-      return next
-    })
-  return (
-    <table className="lx-monitor">
-      <thead>
-        <tr>
-          <th>Name</th>
-          <th>Value</th>
-          <th>Style</th>
-          <th>Data Type</th>
-          <th>Usage</th>
-          <th>Description</th>
-        </tr>
-      </thead>
-      <tbody>
-        {tags.flatMap((t) => {
-          const struct = t.type === 'TIMER' || t.type === 'COUNTER'
-          const isOpen = open.has(t.name)
-          const rows = [
-            <tr key={t.name} className={t.type === 'BOOL' && bit(values, t.name) ? 'on' : ''}>
-              <td className="lx-mon-name">
-                {struct ? (
-                  <button className="lx-expand" onClick={() => toggle(t.name)} aria-expanded={isOpen} aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${t.name}`}>
-                    {isOpen ? '−' : '+'}
-                  </button>
-                ) : (
-                  <span className="lx-expand-pad" />
-                )}
-                {t.name}
-              </td>
-              <td className="lx-mon-value">{monitorValue(t, values)}</td>
-              <td>{struct ? '' : t.type === 'REAL' ? 'Float' : 'Decimal'}</td>
-              <td>{t.type}</td>
-              <td>{usage(t)}</td>
-              <td className="lx-mon-desc">{t.description}</td>
-            </tr>,
-          ]
-          if (struct && isOpen) {
-            const members = [...['PRE', 'ACC'].map((m) => ({ m, num: true })), ...(STATUS_BITS[t.type] ?? []).map((m) => ({ m, num: false }))]
-            for (const { m, num } of members) {
-              const v = values[`${t.name}.${m}`]
-              rows.push(
-                <tr key={`${t.name}.${m}`} className={`lx-member${!num && v ? ' on' : ''}`}>
-                  <td className="lx-mon-name">
-                    <span className="lx-expand-pad" />
-                    <span className="lx-indent">
-                      {t.name}.{m}
-                    </span>
-                  </td>
-                  <td className="lx-mon-value">{num ? Math.round(Number(v ?? 0)) : v ? '1' : '0'}</td>
-                  <td>Decimal</td>
-                  <td>{num ? 'DINT' : 'BOOL'}</td>
-                  <td>{usage(t)}</td>
-                  <td className="lx-mon-desc">{memberHelp(t.type, m)}</td>
-                </tr>,
-              )
-            }
-          }
-          return rows
-        })}
-      </tbody>
-    </table>
-  )
-}
-
-function memberHelp(type: string, m: string): string {
-  const timer = type === 'TIMER'
-  switch (m) {
-    case 'PRE':
-      return timer ? 'Preset, in ms' : 'Preset count'
-    case 'ACC':
-      return timer ? 'Accumulated time, in ms' : 'Accumulated count'
-    case 'EN':
-      return 'Enable: the rung into the timer is true'
-    case 'TT':
-      return 'Timer timing'
-    case 'DN':
-      return 'Done'
-    case 'CU':
-      return 'Count up enable'
-    default:
-      return ''
-  }
 }
