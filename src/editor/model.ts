@@ -140,3 +140,14 @@ export function setOperand(program: Program, addr: ElementAddr, index: number, v
   operands[index] = value
   return replaceElement(program, addr, { ...el, operands } satisfies Instruction)
 }
+
+export function setRungComment(program: Program, index: number, comment: string): Program {
+  return {
+    ...program,
+    rungs: program.rungs.map((r, i) => (i === index ? { ...r, comment: comment.trim() ? comment : undefined } : r)),
+  }
+}
+
+export function replaceRungElements(program: Program, index: number, elements: Element[]): Program {
+  return { ...program, rungs: program.rungs.map((r, i) => (i === index ? { ...r, elements } : r)) }
+}
